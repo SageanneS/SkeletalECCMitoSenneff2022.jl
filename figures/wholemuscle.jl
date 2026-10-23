@@ -178,3 +178,13 @@ let fig = Figure(size = (1500, 430), fontsize = FONT)
     panel_letter!(fig[1, 3], "c")
     save(joinpath(OUT, "figure8.png"), fig; px_per_unit = 2)
 end
+
+# panel a on its own, for the README
+let fig = Figure(size = (700, 430), fontsize = FONT)
+    ax = Axis(fig[1, 1]; xlabel = "Time (ms)", ylabel = "Attached crossbridges A2 (µM)", limits = (0, SHOWN, nothing, nothing))
+    for (k, i) in enumerate((1, 40, 60, 80))
+        lines!(ax, tw, conditions.control[i].A2[1:length(tw)]; color = (:black, :gray35, :gray55, :gray75)[k], label = "unit $i")
+    end
+    axislegend(ax; position = :rb, framevisible = false, labelsize = LEGEND)
+    save(joinpath(OUT, "figure8a.png"), fig; px_per_unit = 2)
+end

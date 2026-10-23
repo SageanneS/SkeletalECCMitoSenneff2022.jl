@@ -113,7 +113,7 @@ Each of the electron transport chain, the F₁F₀ synthase and the adenine nucl
 
 ### Figure 5: inner-membrane potential and calcium handling against inhibition level
 
-![Figure 5: peak-to-peak and between-stimuli potential against each flux's level, and per-stimulus uptake and NCX extrusion](figures/figure5.png)
+The sweep itself is `figures/figure5.png`; it is not shown here because its magnitudes do not reproduce the paper's.
 
 - ETC inhibition depolarizes: the between-stimuli potential falls from 189 to 178 mV at 5%, and the swing during the last pulse of the first second grows from 9 to 30 mV.
 - F₁F₀ and ANT inhibition hyperpolarize, to 197 and 194 mV, with the swing almost unchanged.
@@ -128,7 +128,7 @@ Each of the electron transport chain, the F₁F₀ synthase and the adenine nucl
 
 ### Figure 7: SERCA rate and peak release under inhibition
 
-![Figure 7: bulk SERCA rate over 1.5 s and peak RyR release in the transient and steady state, control against each flux inhibited](figures/figure7.png)
+The panels are `figures/figure7.png`; they are not shown here because the SERCA rate does not reproduce the paper's.
 
 - SERCA stays within 2% of control under every inhibition. Even at ANT 5%, where myoplasmic ATP falls to 0.27 mM, it is far above the pump's 16 µM half-saturation.
 - Peak release at steady state falls by 24% under ETC, 20% under F₁F₀ and 28% under ANT inhibition; early in the train it does not.
@@ -145,7 +145,9 @@ A muscle is 100 motor units, each one fiber (Eq. 17). Along the ramp of Eq. 18 t
 
 **Where the units leave the model's domain.** The runs are integrated in 25 ms chunks so each unit keeps its history up to the point where a logarithm fails, and a unit that stops early is judged on the last full period it reached. Two units stop during the train, one in control at 725 ms and one under F₁F₀ inhibition at 475 ms, and are left out of the whole-muscle sum in every condition. Under F₁F₀ inhibition every unit stops within 50 ms of the train's end, as matrix NADH fills the pyridine pool. Had the train continued past 2 s, most control units would have stopped between 2.0 and 2.3 s: myoplasmic ATP climbs to several mM, binds the free terminal calcium down to zero, and the calcium reversal potential fails.
 
-![Figure 8: force of four motor units, whole-muscle force in control and under inhibition, and force without the units lost to apoptosis](figures/figure8.png)
+![Figure 8a: force of four motor units of increasing size](figures/figure8a.png)
+
+Panels b and c are `figures/figure8.png`; they are not shown here because whole-muscle force under inhibition and the fiber-loss fractions do not reproduce the paper's.
 
 - Read from the coupled run itself, caspase is on in every unit throughout the train, under every condition including control, and off again within 15 ms of the train's end. By the paper's words no unit would be lost, in any condition.
 - Held constant at each unit's end-of-train calcium, the cycle gives the paper's structure instead: control loses no fibers (0.38–0.58 µM, below the 0.97 µM at which caspase switches on for the mean threshold), every inhibition loses a fraction, and the losses fall on the larger units, whose calcium is highest.
