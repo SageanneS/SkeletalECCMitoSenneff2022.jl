@@ -5,10 +5,10 @@
 #
 # Unit i of 100 is one fiber (Eq. 17) whose diameter runs from 24.8 to 40.6 µm
 # and innervation number from 21 to 841 fibers along the ramp of Eq. 18, driven
-# by 40 Hz pulses of 150 + 2.5·(i − 1) nA from 25 ms, with SR calcium starting
-# at 2000 µM and no attached crossbridges. Runs last 2.3 s and are integrated
-# in 25 ms chunks, so a unit that leaves the model's domain keeps its history
-# up to that point.
+# by 40 Hz pulses of 150 + 2.5·(i − 1) nA from 25 ms to 2 s, with SR calcium
+# starting at 2000 µM and no attached crossbridges. Runs last 2.3 s, so the
+# train is followed by 300 ms of rest, and are integrated in 25 ms chunks, so
+# a unit that leaves the model's domain keeps its history up to that point.
 #
 # Fiber loss follows the published procedure: the steady-state myoplasmic
 # calcium of each unit — its between-stimulus minimum over the last stimulus
@@ -25,6 +25,7 @@ using Printf
 
 const N_UNITS = 100
 const TEND = 2300.0
+const TRAIN = 2000.0                     # the train ends here; the rest is unstimulated
 const CHUNK = 25.0
 const SHOWN = 1000.0                     # the window Figure 8 plots
 const LEVELS = (ETC = 0.1, F1F0 = 0.25, ANT = 0.1)   # F1F0 cannot go lower: see README
@@ -41,7 +42,7 @@ inhibited(target::Symbol, fraction) =
 
 function run_unit(i, mito)
     p = FiberParameters(anatomy = Anatomy{Float64}(r = diameter(i) / 2 * 1e-4), mitochondria = mito)
-    stimulus = Stimulus(frequency = 40.0, amplitude = amplitude(i), start = 25.0)
+    stimulus = Stimulus(frequency = 40.0, amplitude = amplitude(i), start = 25.0, stop = TRAIN)
     model = FiberWithApoptosis(FiberModel(p, stimulus), Apoptosis(BCL2_mit = BCL2[i]))
     x = initial_state(model)
     x[stateindex(:CaSR_t)] = 2000.0
@@ -110,17 +111,22 @@ function lost(i, u, τ)
     return apoptosis_steady_state(Apoptosis(BCL2_mit = BCL2[i]), c)[9] > 0.5
 end
 
-const EVAL = TEND - CHUNK                 # the last full stimulus period of the run
+const EVAL = TRAIN                        # the last full stimulus period of the train
 fibers_total = sum(innervation, 1:N_UNITS)
 fibers_lost(units, τ) = 100 * sum(innervation, [i for i in 1:N_UNITS if lost(i, units[i], τ)]; init = 0.0) / fibers_total
 
-println("\ncondition | units stopping early | steady-state Ca at $(EVAL) ms (µM) | fibers lost at 1.5 / 2.0 / $(EVAL) s")
+println("\ncondition | units stopping early | steady-state Ca at end of train (µM) | fibers lost at 1.0 / 1.5 / 2.0 s | caspase on at end of run (coupled)")
 for (name, units) in pairs(conditions)
     fails = [u.tfail for u in units]
     ca = filter(!isnothing, [steady_calcium(u, EVAL) for u in units])
-    @printf("%-8s %3d stop early (earliest %s ms) | Ca min %.2f median %.2f max %.2f | lost %5.1f / %5.1f / %5.1f %%\n",
+    alive_end = count(u -> alive_through(u, TEND - 1), units)
+    on_end = count(u -> caspase_on(u, TEND - 1), units)
+    offs = [findfirst(<(0.5), u.CASP[round(Int, TRAIN) + 1:end]) for u in units if alive_through(u, TRAIN + 50)]
+    offs = [o - 1.0 for o in offs if o !== nothing]
+    @printf("%-8s %3d stop early (earliest %s ms) | Ca min %.2f median %.2f max %.2f | lost %5.1f / %5.1f / %5.1f %% | on %d of %d; off %s ms after the train (median)\n",
             name, count(isfinite, fails), count(isfinite, fails) == 0 ? "-" : string(round(Int, minimum(fails))),
-            minimum(ca), median(ca), maximum(ca), fibers_lost(units, 1500.0), fibers_lost(units, 2000.0), fibers_lost(units, EVAL))
+            minimum(ca), median(ca), maximum(ca), fibers_lost(units, 1000.0), fibers_lost(units, 1500.0), fibers_lost(units, EVAL),
+            on_end, alive_end, isempty(offs) ? "-" : string(round(Int, median(offs))))
 end
 switch = let a = Apoptosis()
     cs = 0.80:0.01:1.20
