@@ -148,6 +148,28 @@ function rhs!(dx, x, m::FiberWithApoptosis, t)
 end
 
 """
+    apoptosis_steady_state(a::Apoptosis, Cai; tend = 5000.0, dt = 0.01) -> Vector
+
+The eleven apoptosis states after `tend` ms at a constant bulk myoplasmic
+calcium `Cai` (µM), from the resting values. This is how the paper decides
+whether a fiber is lost: the steady-state calcium of a unit after its train
+is held fixed, and the fiber is lost if caspase (`apoptosis_index(:CASP)`
+minus `NSTATES`, i.e. entry 9) settles at 1 rather than returning to 0.
+
+Forward Euler at `dt`; the fastest rate in the cycle is `gamma_L = 10` per ms,
+so the default step is well inside its stability limit.
+"""
+function apoptosis_steady_state(a::Apoptosis{T}, Cai; tend = 5000.0, dt = 0.01) where {T}
+    y = apoptosis_initial_state(a)
+    dy = similar(y)
+    for _ in 1:round(Int, tend / dt)
+        apoptosis_rhs!(dy, y, a, Cai)
+        @. y += dt * dy
+    end
+    return y
+end
+
+"""
     motor_unit_ramp(i, lb, ub; n = 100)
 
 Value of a motor-unit property for unit `i` of `n`, interpolated exponentially

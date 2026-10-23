@@ -55,8 +55,21 @@ end
 # Plot helpers
 # --------------------------------------------------------------------------
 
-const BLUE, GREEN, MAGENTA, CYAN, ORANGE, RED, BLACK =
-    "#2b4fa8", "#3a9d3a", "#c23b9e", "#2aa7b8", "#e5a21a", "#c8102e", "#000000"
+# Monochrome throughout: black for the primary quantity, grey for a second
+# quantity on a right-hand axis, line style for members of a family.
+const BLACK = :black
+const GREY = :gray45
+const LIGHT = :gray70
+const FONT = 14            # axis labels; panel letters 16; legends 12
+const LEGEND = 12
+
+# the four conditions of the inhibition figures, by line style
+const STYLE = (
+    control = (color = BLACK, linestyle = :solid),
+    ETC     = (color = BLACK, linestyle = :dash),
+    F1F0    = (color = GREY, linestyle = :solid),
+    ANT     = (color = GREY, linestyle = :dashdot),
+)
 
 """A second y axis in the same grid cell, sharing x with `left`."""
 function right_axis(gp, left; kwargs...)
@@ -84,7 +97,7 @@ function figure2()
     runs = [simulate(c.stimulus, 500.0) for c in cases]
     norm = maximum(maximum(force(u) for u in run[2].u) for run in runs)   # 125 Hz peak = 100%
 
-    fig = Figure(size = (1250, 1150), fontsize = 13)
+    fig = Figure(size = (1250, 1150), fontsize = FONT)
     letters = reshape(collect('a':'l'), 3, 4)   # column-major: a,b,c across row 1
 
     for (j, (c, (model, sol))) in enumerate(zip(cases, runs))
@@ -100,31 +113,31 @@ function figure2()
 
         # d–f  SR release and mitochondrial uptake
         ax = Axis(fig[2, j]; xlabel = "Time (ms)", ylabel = "J_RyR (µM/ms)",
-                  ylabelcolor = BLUE, yticklabelcolor = BLUE, limits = (0, c.tJ, 0, 80))
-        lines!(ax, t, fl.RyR; color = BLUE)
-        axr = right_axis(fig[2, j], ax; ylabel = "J_MCU (µM/ms)", ylabelcolor = GREEN,
-                         yticklabelcolor = GREEN, limits = (0, c.tJ, 0, c.yJr))
-        lines!(axr, t, fl.MCU_t; color = GREEN, label = "terminal")
-        lines!(axr, t, fl.MCU; color = GREEN, linestyle = :dash, label = "bulk")
-        j == 1 && axislegend(axr; position = :rt, framevisible = false, labelsize = 11)
+                  ylabelcolor = BLACK, yticklabelcolor = BLACK, limits = (0, c.tJ, 0, 80))
+        lines!(ax, t, fl.RyR; color = BLACK)
+        axr = right_axis(fig[2, j], ax; ylabel = "J_MCU (µM/ms)", ylabelcolor = GREY,
+                         yticklabelcolor = GREY, limits = (0, c.tJ, 0, c.yJr))
+        lines!(axr, t, fl.MCU_t; color = GREY, label = "terminal")
+        lines!(axr, t, fl.MCU; color = GREY, linestyle = :dash, label = "bulk")
+        j == 1 && axislegend(axr; position = :rt, framevisible = false, labelsize = LEGEND)
         panel_letter!(fig[2, j], string(letters[j, 2]))
 
         # g–i  bulk compartmental calcium
         ax = Axis(fig[3, j]; xlabel = "Time (ms)", ylabel = "Ca²⁺ (µM)",
                   limits = (0, c.tJ, 0, c.yCa))
-        lines!(ax, t, state(sol, :Cai); color = MAGENTA, label = "myoplasm")
-        lines!(ax, t, state(sol, :Cam); color = CYAN, label = "mitochondria")
-        axr = right_axis(fig[3, j], ax; ylabel = "SR Ca²⁺ (µM)", ylabelcolor = ORANGE,
-                         yticklabelcolor = ORANGE, limits = (0, c.tJ, 500, 3000))
-        lines!(axr, t, state(sol, :CaSR); color = ORANGE, label = "SR")
-        j == 1 && axislegend(ax; position = :rt, framevisible = false, labelsize = 11)
+        lines!(ax, t, state(sol, :Cai); color = BLACK, label = "myoplasm")
+        lines!(ax, t, state(sol, :Cam); color = BLACK, linestyle = :dash, label = "mitochondria")
+        axr = right_axis(fig[3, j], ax; ylabel = "SR Ca²⁺ (µM)", ylabelcolor = GREY,
+                         yticklabelcolor = GREY, limits = (0, c.tJ, 500, 3000))
+        lines!(axr, t, state(sol, :CaSR); color = GREY, label = "SR")
+        j == 1 && axislegend(ax; position = :rt, framevisible = false, labelsize = LEGEND)
         panel_letter!(fig[3, j], string(letters[j, 3]))
 
         # j–l  force
         ax = Axis(fig[4, j]; xlabel = "Time (ms)", ylabel = "Force (% of 125 Hz peak)",
                   limits = (0, c.tF, c.yF...))
         c.yF[1] < 0 && hlines!(ax, [0.0]; color = :gray50, linestyle = :dash)
-        lines!(ax, t, 100 .* [force(u; normalizer = norm) for u in sol.u]; color = RED)
+        lines!(ax, t, 100 .* [force(u; normalizer = norm) for u in sol.u]; color = BLACK)
         panel_letter!(fig[4, j], string(letters[j, 4]))
 
         @info c.label peakV = maximum(state(sol, :V)) peakRyR = maximum(fl.RyR) peakMCU_t = maximum(fl.MCU_t) peakCai = maximum(state(sol, :Cai)) peakCam = maximum(state(sol, :Cam)) forcepct = 100 * maximum(force(u; normalizer = norm) for u in sol.u)
@@ -144,30 +157,30 @@ function figure3()
     fl = fluxes(model, sol)
     mito = model.parameters.mitochondria
 
-    fig = Figure(size = (1000, 720), fontsize = 13)
+    fig = Figure(size = (1000, 720), fontsize = FONT)
 
     # a  membrane potential and calcium uptake
     ax = Axis(fig[1, 1]; xlabel = "Time (ms)", ylabel = "ΔΨ, bulk mitochondria (mV)",
               limits = (0, 1000, 180, 195))
     lines!(ax, t, state(sol, :Psi); color = BLACK)
     axr = right_axis(fig[1, 1], ax; ylabel = "J_MCU, both spaces (µM/ms)",
-                     ylabelcolor = GREEN, yticklabelcolor = GREEN, limits = (0, 1000, 0, 1))
-    lines!(axr, t, fl.MCU_total; color = GREEN)
+                     ylabelcolor = GREY, yticklabelcolor = GREY, limits = (0, 1000, 0, 1))
+    lines!(axr, t, fl.MCU_total; color = GREY)
     panel_letter!(fig[1, 1], "a")
 
     # b  ATP synthesis and translocation
     ax = Axis(fig[1, 2]; xlabel = "Time (ms)", ylabel = "J_F1F0 (µM/ms)",
-              ylabelcolor = RED, yticklabelcolor = RED, limits = (0, 1000, 0, 3))
-    lines!(ax, t, fl.F1F0; color = RED)
-    axr = right_axis(fig[1, 2], ax; ylabel = "J_ANT (µM/ms)", ylabelcolor = CYAN,
-                     yticklabelcolor = CYAN, limits = (0, 1000, 0, 6))
-    lines!(axr, t, fl.ANT; color = CYAN)
+              ylabelcolor = BLACK, yticklabelcolor = BLACK, limits = (0, 1000, 0, 3))
+    lines!(ax, t, fl.F1F0; color = BLACK)
+    axr = right_axis(fig[1, 2], ax; ylabel = "J_ANT (µM/ms)", ylabelcolor = GREY,
+                     yticklabelcolor = GREY, limits = (0, 1000, 0, 6))
+    lines!(axr, t, fl.ANT; color = GREY)
     panel_letter!(fig[1, 2], "b")
 
     # c  NADH oxidation
     ax = Axis(fig[2, 1]; xlabel = "Time (ms)", ylabel = "J_ETC (µM/ms)",
               limits = (0, 1000, 0, 0.3))
-    lines!(ax, t, fl.ETC; color = ORANGE)
+    lines!(ax, t, fl.ETC; color = BLACK)
     panel_letter!(fig[2, 1], "c")
 
     # d  adenine and pyridine nucleotides, mM
@@ -175,13 +188,13 @@ function figure3()
               limits = (0, 1000, 0, 10))
     lines!(ax, t, state(sol, :ATPm) ./ 1000; color = BLACK, label = "ATP")
     lines!(ax, t, state(sol, :ADPm) ./ 1000; color = BLACK, linestyle = :dot, label = "ADP")
-    axr = right_axis(fig[2, 2], ax; ylabel = "NADH, NAD⁺ (mM)", ylabelcolor = ORANGE,
-                     yticklabelcolor = ORANGE, limits = (0, 1000, 0, 3))
+    axr = right_axis(fig[2, 2], ax; ylabel = "NADH, NAD⁺ (mM)", ylabelcolor = GREY,
+                     yticklabelcolor = GREY, limits = (0, 1000, 0, 3))
     NADHm = state(sol, :NADHm)
-    lines!(axr, t, NADHm ./ 1000; color = ORANGE, label = "NADH")
-    lines!(axr, t, NADm.(Ref(mito), NADHm) ./ 1000; color = ORANGE, linestyle = :dot, label = "NAD⁺")
-    axislegend(ax; position = :rt, framevisible = false, labelsize = 11)
-    axislegend(axr; position = :rb, framevisible = false, labelsize = 11)
+    lines!(axr, t, NADHm ./ 1000; color = GREY, label = "NADH")
+    lines!(axr, t, NADm.(Ref(mito), NADHm) ./ 1000; color = GREY, linestyle = :dot, label = "NAD⁺")
+    axislegend(ax; position = :rt, framevisible = false, labelsize = LEGEND)
+    axislegend(axr; position = :rb, framevisible = false, labelsize = LEGEND)
     panel_letter!(fig[2, 2], "d")
 
     @info "Figure 3" Psi_min = minimum(state(sol, :Psi)) MCU_total_max = maximum(fl.MCU_total) F1F0_range = extrema(fl.F1F0) ANT_range = extrema(fl.ANT) ETC_range = extrema(fl.ETC) ADPm_end = state(sol, :ADPm)[end]

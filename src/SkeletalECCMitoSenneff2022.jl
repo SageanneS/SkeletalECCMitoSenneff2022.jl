@@ -37,7 +37,8 @@ export Anatomy, Conductances, ChannelRates, Contraction, Mitochondria,
        FiberModel, rhs!,
        force,
        Apoptosis, FiberWithApoptosis, APOPTOSIS_STATE_NAMES, N_APOPTOSIS,
-       apoptosis_index, apoptosis_initial_state, apoptosis_rhs!, motor_unit_ramp
+       apoptosis_index, apoptosis_initial_state, apoptosis_rhs!, apoptosis_steady_state,
+       motor_unit_ramp
 
 include("parameters.jl")
 include("state.jl")

@@ -605,6 +605,16 @@ include("rhs_reference.jl")
         @test dx[NSTATES + 1:end] == dy
         @test (@allocated rhs!(dx, x0, coupled, 0.0)) == 0
 
+        # at constant calcium the cycle settles; caspase is off below about
+        # 1 µM and on above it, and BH3 rises monotonically with calcium
+        ss = [apoptosis_steady_state(a, c; tend = 3000.0) for c in (0.5, 0.9, 1.0, 1.5)]
+        @test ss[1][9] ≈ 0 atol = 1e-6
+        @test ss[2][9] ≈ 0 atol = 1e-6
+        @test ss[3][9] ≈ 1 atol = 1e-6
+        @test ss[4][9] ≈ 1 atol = 1e-6
+        @test issorted([s[8] for s in ss])
+        @test ss[2][8] < a.BCL2_mit < ss[3][8]
+
         # Eq. 18: the ramp runs from the lower bound at unit 1 toward the upper
         # bound, in the form the paper's population uses
         @test motor_unit_ramp(1, 24.8, 40.6) ≈ 24.8 + (40.6 - 24.8)^(-0.01) * 100^(-0.01) / 100

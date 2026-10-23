@@ -115,7 +115,7 @@ Each of the electron transport chain, the F₁F₀ synthase and the adenine nucl
 
 ![Figure 5: peak-to-peak and between-stimuli potential against each flux's level, and per-stimulus uptake and NCX extrusion](figures/figure5.png)
 
-- ETC inhibition depolarizes: the between-stimuli potential falls from 189 to 178 mV at 5%, and the swing per action potential grows from 11 to 67 mV.
+- ETC inhibition depolarizes: the between-stimuli potential falls from 189 to 178 mV at 5%, and the swing during the last pulse of the first second grows from 9 to 30 mV.
 - F₁F₀ and ANT inhibition hyperpolarize, to 197 and 194 mV, with the swing almost unchanged.
 - Uptake per stimulus rises under all three, most under ANT inhibition (199 to 298 µM at 5%); the sodium–calcium exchanger carries about 1% of the return flux and the rest leaves through the pore.
 
@@ -141,24 +141,23 @@ julia --project=figures figures/dysfunction.jl
 
 A muscle is 100 motor units, each one fiber (Eq. 17). Along the ramp of Eq. 18 the fiber diameter runs from 24.8 to 40.6 µm and the innervation number from 21 to 841 fibers; unit `i` is driven by 40 Hz pulses of 150 + 2.5(i − 1) nA from 25 ms, with SR calcium starting at 2000 µM and no attached crossbridges. Whole-muscle force is the sum of each unit's attached crossbridges `A2` times its innervation number.
 
-`FiberWithApoptosis` couples a fiber to the autophagy–apoptosis cycle of Eqs. 19–20 through its bulk myoplasmic calcium. Each unit's caspase threshold `BCL2_mit` is drawn once from a normal distribution with mean 0.1 and standard deviation 0.03, with a fixed seed, and reused across conditions. Runs last 2.3 s. A unit counts as lost when its caspase stays at 1 from 1 s to the end of its run. ETC and ANT are inhibited to 10% of control, the level the published ANT run used; F₁F₀ to 25%, since at 10% every unit leaves the model's domain on the first stimulus.
+`FiberWithApoptosis` couples a fiber to the autophagy–apoptosis cycle of Eqs. 19–20 through its bulk myoplasmic calcium. Fiber loss is judged the way the paper describes: each unit's steady-state myoplasmic calcium after the train, taken here as its between-stimulus minimum over the last stimulus period of the 2.3 s run, is held constant as the input to the cycle (`apoptosis_steady_state`), and the unit is lost if caspase settles at 1 against its threshold `BCL2_mit`. Thresholds are drawn once from a normal distribution with mean 0.1 and standard deviation 0.03, with a fixed seed, and reused across conditions. ETC and ANT are inhibited to 10% of control, the level the published ANT run used; F₁F₀ to 25%, since at 10% every unit leaves the model's domain on the first stimulus.
 
-**Most control units leave the model's domain between 2.0 and 2.3 s.** By then myoplasmic ATP has climbed to several mM, enough of the terminal calcium is bound to it that the free concentration reaches zero, and a logarithm of it fails. The runs are integrated in 25 ms chunks so each unit keeps its history up to that point. Two units stop before 1 s, one in control at 725 ms and one under F₁F₀ inhibition at 475 ms, and are left out of the whole-muscle sum in every condition.
+**Most control units leave the model's domain between 2.0 and 2.3 s.** By then myoplasmic ATP has climbed to several mM, enough of the terminal calcium is bound to it that the free concentration reaches zero, and a logarithm of it fails. The runs are integrated in 25 ms chunks so each unit keeps its history up to that point, and a unit that stops early is judged on the last full period it reached. Two units stop before 1 s, one in control at 725 ms and one under F₁F₀ inhibition at 475 ms, and are left out of the whole-muscle sum in every condition.
 
-![Figure 8: force of four motor units, whole-muscle force in control and under inhibition, and the share of time caspase is active](figures/figure8.png)
+![Figure 8: force of four motor units, whole-muscle force in control and under inhibition, and force without the units lost to apoptosis](figures/figure8.png)
 
-- Whole-muscle force rises with inhibition, not with the fall the paper reports: peaks of 106%, 103% and 106% of control under ETC, F₁F₀ and ANT inhibition. The higher myoplasmic calcium of Figure 6 reaches the crossbridges.
-- Caspase switches on in every unit within the first stimulus, under every condition, because bulk calcium during a 40 Hz train holds BH3 far above the 0.1 threshold.
-- In control it switches off again between 2.0 and 2.3 s, once free calcium has sagged; under inhibition it never does.
+- The procedure gives the paper's structure: control loses no fibers, every inhibition loses a fraction, and the losses fall on the larger units, whose steady-state calcium is highest.
+- The fractions come out higher than the paper's 19, 24 and 25%, because the inhibited units' steady-state calcium sits at or above the level where caspase switches on for the mean threshold (0.97 µM): ETC 0.90–0.95 µM, F₁F₀ 0.95–1.05 µM, ANT 1.05–1.24 µM, against 0.30–0.39 µM in control.
+- The fraction depends on when the steady-state calcium is read, since it keeps falling as the train runs on. The paper does not record that time; the end of the published 2.3 s run is used here.
+- Unadjusted whole-muscle force rises a few percent with inhibition. The thesis figure also puts ETC inhibition above control, but F₁F₀ and ANT below it; here the higher myoplasmic calcium of Figure 6 reaches the crossbridges in all three.
 
-**The published loss criterion therefore removes every unit under inhibition and none in control**, where the paper found 19 to 26% of fibers lost. The partial loss in the paper needs BH3 to hover near the per-unit threshold, and nothing in these equations puts it there. The adjusted-force panel is not drawn for that reason; the table below is the whole result.
-
-| Condition | Units leaving the domain | Caspase on at 1 s | at 2 s | at 2.3 s | Units lost |
-|---|---|---|---|---|---|
-| control | 72, from 725 ms | 99 of 99 | 3 of 99 | 0 of 28 | 0 |
-| ETC 10% | 0 | 100 | 100 | 100 | 99 |
-| F₁F₀ 25% | 4, from 475 ms | 99 | 97 | 96 | 97 |
-| ANT 10% | 2, from 1700 ms | 100 | 99 | 98 | 99 |
+| Condition | Units stopping early | Steady-state Ca²⁺ (µM) | Fibers lost at 1.5 s | at 2.0 s | at end of run | Paper |
+|---|---|---|---|---|---|---|
+| control | 72, from 725 ms | 0.30–0.39 | 24% | 0% | 0% | 0% |
+| ETC 10% | 0 | 0.90–0.95 | 96% | 74% | 37% | 19% |
+| F₁F₀ 25% | 4, from 475 ms | 0.95–1.05 | 97% | 80% | 63% | 24% |
+| ANT 10% | 2, from 1700 ms | 1.05–1.24 | 100% | 99% | 96% | 25% |
 
 ```
 julia -t auto --project=figures figures/wholemuscle.jl
@@ -192,9 +191,9 @@ Smaller things that surprise readers:
 julia --project -e 'using Pkg; Pkg.test()'
 ```
 
-555 assertions run out of the box, covering every flux, current and gating rate, all 66 derivatives in both stimulus conditions, and two 20 ms end-to-end integrations through a full action potential and calcium transient. One is the Figure 2 configuration, matched on every state outside the phosphate chain; the other is a single-pool trajectory in a different configuration, matched on every state including it.
+561 assertions run out of the box, covering every flux, current and gating rate, all 66 derivatives in both stimulus conditions, and two 20 ms end-to-end integrations through a full action potential and calcium transient. One is the Figure 2 configuration, matched on every state outside the phosphate chain; the other is a single-pool trajectory in a different configuration, matched on every state including it.
 
-The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 783. Those trajectories were generated with an additional terminal phosphate pool, so the three phosphate states are held to a documented gap there; the single-pool fixture checks them exactly.
+The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 789. Those trajectories were generated with an additional terminal phosphate pool, so the three phosphate states are held to a documented gap there; the single-pool fixture checks them exactly.
 
 ## Citing
 
