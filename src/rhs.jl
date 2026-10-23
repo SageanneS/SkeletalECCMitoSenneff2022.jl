@@ -78,6 +78,9 @@ function rhs!(dx, x, model::FiberModel, t)
     Cao_t, Ko_t, Ki_t, Ko, Ki = x
 
     o = o_0 + o_1 + o_2 + o_3 + o_4
+    # Calcium-dependent inactivation of the L-type current and RyR release;
+    # `ChannelRates(ca_inactivation = false)` removes it from both.
+    gate = r.ca_inactivation ? f_Ca : one(f_Ca)
     Ttrop = T0(con, CaT, CaCaT, D0, D1, D2, A1, A2)
 
     # --- Sarcolemma -------------------------------------------------------
@@ -94,7 +97,7 @@ function rhs!(dx, x, model::FiberModel, t)
     # tubular system the same difference through the access area per volume.
     I_tub = I_membrane(
         tub, r, u, n_t, hk_t, m_t, h_t, S_t, Ko_t, Ki_t;
-        o, f_Ca, Cai = Cai_t, Cao = Cao_t, ATP,
+        o, f_Ca = gate, Cai = Cai_t, Cao = Cao_t, ATP,
     )
     dx[7] = ((V - u) * (geo.Area / (a.Ra * geo.Ait)) - I_tub) / C_m
     dx[8] = alpha_n(r, u) * (1 - n_t) - beta_n(r, u) * n_t
@@ -128,8 +131,8 @@ function rhs!(dx, x, model::FiberModel, t)
     dx[23] = (f_Ca_inf(r, Cai_t) - f_Ca) / tau_fCa(r, Cai_t)
 
     # --- Fluxes, terminal and bulk ----------------------------------------
-    ICa = I_Ca(tub, u, o, f_Ca, Cai_t, Cao_t)
-    RyR = J_RyR(r, ROS_t, o, f_Ca, CaSR_t, Cai_t)
+    ICa = I_Ca(tub, u, o, gate, Cai_t, Cao_t)
+    RyR = J_RyR(r, ROS_t, o, gate, CaSR_t, Cai_t)
     SERCA_t = J_SERCA(con, mito, ROS_t, Cai_t, ATP_t)
     SERCA = J_SERCA(con, mito, ROS, Cai, ATP)
     MCU_t, MCU = J_MCU(mito, Cai_t, Psi_t), J_MCU(mito, Cai, Psi)

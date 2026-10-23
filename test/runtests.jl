@@ -437,6 +437,30 @@ include("rhs_reference.jl")
         @test dx[stateindex(:Mg_t)] + dx[stateindex(:MgATP_t)] ≈ 0 atol = 1e-12
     end
 
+    @testset "calcium-dependent inactivation can be switched off" begin
+        on = FiberModel(FiberParameters())
+        off = FiberModel(FiberParameters(rates = ChannelRates(ca_inactivation = false)))
+        x = initial_state(on)
+        # put the sensor in an open state with the gate partly closed, so the
+        # gate has something to scale
+        x[stateindex(:o_4)] = 0.5
+        x[stateindex(:c_0)] = 0.5
+        x[stateindex(:f_Ca)] = 0.4
+        x[stateindex(:u)] = 0.0
+        don, doff = similar(x), similar(x)
+        rhs!(don, x, on, 5.0)
+        rhs!(doff, x, off, 5.0)
+
+        # the L-type current is exactly 1/0.4 larger without the gate, and the
+        # SR loses calcium faster through the ungated release
+        @test doff[stateindex(:Cao_t)] / don[stateindex(:Cao_t)] ≈ 1 / 0.4 rtol = 1e-9
+        @test doff[stateindex(:CaSR_t)] < don[stateindex(:CaSR_t)]
+        # the gate itself still evolves either way
+        @test doff[stateindex(:f_Ca)] == don[stateindex(:f_Ca)]
+        # nothing outside the calcium system sees the switch
+        @test doff[stateindex(:V)] == don[stateindex(:V)]
+    end
+
     @testset "the right-hand side allocates nothing" begin
         # It is called millions of times per run, so a boxed intermediate here
         # would dominate the cost of a simulation.

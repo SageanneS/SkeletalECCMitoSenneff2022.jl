@@ -162,7 +162,10 @@ Base.@kwdef struct ChannelRates{T}
     KmNa::T = 13.0
     Kank::T = 540.0           # Hill coefficient for ATP dependence
 
-    # DHPR / RyR gating
+    # DHPR / RyR gating. `ca_inactivation = false` removes the calcium-dependent
+    # inactivation gate `f_Ca` from the L-type current and RyR release; the gate
+    # still evolves as a state but no longer scales either flux.
+    ca_inactivation::Bool = true
     K_fCa::T = 1.0
     a_fCa::T = 0.14
     alpha::T = 0.2

@@ -96,6 +96,46 @@ Both figures regenerate from the package:
 julia --project=figures figures/make.jl
 ```
 
+## OXPHOS inhibition (Figures 4–7)
+
+Each of the electron transport chain, the F₁F₀ synthase and the adenine nucleotide translocator is inhibited by scaling its maximal rate (`k_ETC`, `V_F1F0`, `V_ANT`) to a fraction of control, in the Figure 2 fiber, over 2 s at 40 Hz. `Mitochondria(k_ETC = …)` and the other two fields are all it takes. Where a single inhibited level is shown it is 25% of control.
+
+**The sweep stops where the equations do.** ETC and ANT reach 5% of control. F₁F₀ cannot go below 25%: matrix NADH then fills the pyridine pool during the train, NAD⁺ passes through zero inside the redox-potential logarithm, and the integration stops. Any unstimulated tail after the train does the same for all three at their lowest levels, so the "post-stimulus" potential is read between the last two stimuli of the train instead. The published runs behind these figures also differ from one another in fiber radius, run length and whether the calcium-dependent inactivation gate was on, so the panels are one consistent protocol rather than a per-panel match. `ChannelRates(ca_inactivation = false)` removes the gate for anyone who wants that variant; in this fiber at 40 Hz the ungated model fills the terminal pyridine pool within 300 ms, so it is a short-run option only.
+
+### Figure 4: myoplasmic ATP under inhibition
+
+![Figure 4: hydrolysis against ADP, and myoplasmic ATP over 1 s, in control and with each flux at 25%](figures/figure4.png)
+
+- Hydrolysis saturates in ADP: it climbs steeply below 0.3 mM and is flat above 0.5 mM, under every condition.
+- The control fiber accumulates myoplasmic ATP to 3.5 mM by 1 s. Every inhibition holds it lower, and only F₁F₀ inhibition makes it fall, from 1.7 mM at 300 ms to 1.1 mM at 1 s.
+- With the translocator inhibited the transient-phase rise is gone; ATP climbs slowly and steadily instead.
+
+### Figure 5: inner-membrane potential and calcium handling against inhibition level
+
+![Figure 5: peak-to-peak and between-stimuli potential against each flux's level, and per-stimulus uptake and NCX extrusion](figures/figure5.png)
+
+- ETC inhibition depolarizes: the between-stimuli potential falls from 189 to 178 mV at 5%, and the swing per action potential grows from 11 to 67 mV.
+- F₁F₀ and ANT inhibition hyperpolarize, to 197 and 194 mV, with the swing almost unchanged.
+- Uptake per stimulus rises under all three, most under ANT inhibition (199 to 298 µM at 5%); the sodium–calcium exchanger carries about 1% of the return flux and the rest leaves through the pore.
+
+### Figure 6: one stimulus, early and late in the train
+
+![Figure 6: SR, myoplasmic and mitochondrial calcium over one stimulus period, at 100 ms and at 1 s](figures/figure6.png)
+
+- Early in the train only ETC inhibition changes the transient: myoplasmic calcium peaks higher and mitochondrial uptake is slower and lower.
+- At 1 s all three raise the myoplasmic peak, and F₁F₀ and ANT inhibition raise the mitochondrial peak, while the SR empties less far.
+
+### Figure 7: SERCA rate and peak release under inhibition
+
+![Figure 7: bulk SERCA rate over 1.5 s and peak RyR release in the transient and steady state, control against each flux at 25%](figures/figure7.png)
+
+- SERCA is unmoved at 25% inhibition, within 2% of control throughout: myoplasmic ATP stays far above the pump's 16 µM half-saturation.
+- Peak release at steady state falls, by 20% under F₁F₀, 11% under ETC and 7% under ANT inhibition; early in the train it does not.
+
+```
+julia --project=figures figures/dysfunction.jl
+```
+
 ## Known model behavior
 
 **Matrix ADP goes negative during the opening transient**, reaching −412.30 µM at 2.343 ms after crossing zero at 0.069 ms. It is a property of the equations, not the integrator: unchanged across tolerances from 1e-6 to 1e-10, and identical at 1, 40 and 125 Hz, so the excursion is set by the initial condition rather than by stimulation.
@@ -124,9 +164,9 @@ Smaller things that surprise readers:
 julia --project -e 'using Pkg; Pkg.test()'
 ```
 
-533 assertions run out of the box, covering every flux, current and gating rate, all 66 derivatives in both stimulus conditions, and two 20 ms end-to-end integrations through a full action potential and calcium transient. One is the Figure 2 configuration, matched on every state outside the phosphate chain; the other is a single-pool trajectory in a different configuration, matched on every state including it.
+537 assertions run out of the box, covering every flux, current and gating rate, all 66 derivatives in both stimulus conditions, and two 20 ms end-to-end integrations through a full action potential and calcium transient. One is the Figure 2 configuration, matched on every state outside the phosphate chain; the other is a single-pool trajectory in a different configuration, matched on every state including it.
 
-The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 761. Those trajectories were generated with an additional terminal phosphate pool, so the three phosphate states are held to a documented gap there; the single-pool fixture checks them exactly.
+The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 765. Those trajectories were generated with an additional terminal phosphate pool, so the three phosphate states are held to a documented gap there; the single-pool fixture checks them exactly.
 
 ## Citing
 
