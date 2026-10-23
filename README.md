@@ -99,17 +99,17 @@ julia --project=figures figures/make.jl
 
 ## OXPHOS inhibition (Figures 4–7)
 
-Each of the electron transport chain, the F₁F₀ synthase and the adenine nucleotide translocator is inhibited by scaling its maximal rate (`k_ETC`, `V_F1F0`, `V_ANT`) to a fraction of control, in the Figure 2 fiber, over 2 s at 40 Hz. `Mitochondria(k_ETC = …)` and the other two fields are all it takes. Where a single inhibited level is shown it is 25% of control.
+Each of the electron transport chain, the F₁F₀ synthase and the adenine nucleotide translocator is inhibited by scaling its maximal rate (`k_ETC`, `V_F1F0`, `V_ANT`) to a fraction of control, in the Figure 2 fiber, over 2 s at 40 Hz. `Mitochondria(k_ETC = …)` and the other two fields are all it takes. Where a single inhibited level is shown it is 5% of control for ETC and ANT, the paper's near-maximal case, and 25% for F₁F₀, the lowest it reaches.
 
 **The sweep stops where the equations do.** ETC and ANT reach 5% of control. F₁F₀ cannot go below 25%: matrix NADH then fills the pyridine pool during the train, NAD⁺ passes through zero inside the redox-potential logarithm, and the integration stops. Any unstimulated tail after the train does the same for all three at their lowest levels, so the "post-stimulus" potential is read between the last two stimuli of the train instead. The published runs behind these figures also differ from one another in fiber radius, run length and whether the calcium-dependent inactivation gate was on, so the panels are one consistent protocol rather than a per-panel match. `ChannelRates(ca_inactivation = false)` removes the gate for anyone who wants that variant; in this fiber at 40 Hz the ungated model fills the terminal pyridine pool within 300 ms, so it is a short-run option only.
 
 ### Figure 4: myoplasmic ATP under inhibition
 
-![Figure 4: hydrolysis against ADP, and myoplasmic ATP over 1 s, in control and with each flux at 25%](figures/figure4.png)
+![Figure 4: hydrolysis against ADP, and myoplasmic ATP over 1 s, in control and with each flux inhibited](figures/figure4.png)
 
-- Hydrolysis saturates in ADP: it climbs steeply below 0.3 mM and is flat above 0.5 mM, under every condition.
-- The control fiber accumulates myoplasmic ATP to 3.5 mM by 1 s. Every inhibition holds it lower, and only F₁F₀ inhibition makes it fall, from 1.7 mM at 300 ms to 1.1 mM at 1 s.
-- With the translocator inhibited the transient-phase rise is gone; ATP climbs slowly and steadily instead.
+- Hydrolysis saturates in ADP: it climbs steeply below 0.3 mM and is flat above 0.5 mM, under every condition, with the ANT-inhibited fiber lowest throughout.
+- The control fiber accumulates myoplasmic ATP to 3.5 mM by 1 s. ETC and F₁F₀ inhibition let it rise to 1.5 to 1.7 mM by 300 ms and then fall.
+- With the translocator inhibited there is no rise at all: ATP falls from the first stimulus to 0.27 mM at 1 s.
 
 ### Figure 5: inner-membrane potential and calcium handling against inhibition level
 
@@ -123,15 +123,15 @@ Each of the electron transport chain, the F₁F₀ synthase and the adenine nucl
 
 ![Figure 6: SR, myoplasmic and mitochondrial calcium over one stimulus period, at 100 ms and at 1 s](figures/figure6.png)
 
-- Early in the train only ETC inhibition changes the transient: myoplasmic calcium peaks higher and mitochondrial uptake is slower and lower.
-- At 1 s all three raise the myoplasmic peak, and F₁F₀ and ANT inhibition raise the mitochondrial peak, while the SR empties less far.
+- Early in the train only ETC inhibition changes the transient: myoplasmic calcium peaks at 6 µM against 4 µM in control, and mitochondrial uptake is slower and lower.
+- At 1 s all three raise the myoplasmic peak, F₁F₀ and ANT inhibition raise the mitochondrial peak, and the SR empties less far.
 
 ### Figure 7: SERCA rate and peak release under inhibition
 
-![Figure 7: bulk SERCA rate over 1.5 s and peak RyR release in the transient and steady state, control against each flux at 25%](figures/figure7.png)
+![Figure 7: bulk SERCA rate over 1.5 s and peak RyR release in the transient and steady state, control against each flux inhibited](figures/figure7.png)
 
-- SERCA is unmoved at 25% inhibition, within 2% of control throughout: myoplasmic ATP stays far above the pump's 16 µM half-saturation.
-- Peak release at steady state falls, by 20% under F₁F₀, 11% under ETC and 7% under ANT inhibition; early in the train it does not.
+- SERCA stays within 2% of control under every inhibition. Even at ANT 5%, where myoplasmic ATP falls to 0.27 mM, it is far above the pump's 16 µM half-saturation.
+- Peak release at steady state falls by 24% under ETC, 20% under F₁F₀ and 28% under ANT inhibition; early in the train it does not.
 
 ```
 julia --project=figures figures/dysfunction.jl

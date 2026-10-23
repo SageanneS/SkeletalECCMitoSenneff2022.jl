@@ -60,8 +60,9 @@ end
 const BLACK = :black
 const GREY = :gray45
 const LIGHT = :gray70
-const FONT = 14            # axis labels; panel letters 16; legends 12
-const LEGEND = 12
+const FONT = 17            # axis labels; tick labels 15, panel letters 22, legends 14
+const LEGEND = 14
+set_theme!(Axis = (xticklabelsize = 15, yticklabelsize = 15, xlabelsize = FONT, ylabelsize = FONT))
 
 # the four conditions of the inhibition figures, by line style
 const STYLE = (
@@ -81,7 +82,7 @@ function right_axis(gp, left; kwargs...)
 end
 
 panel_letter!(gp, letter) =
-    Label(gp[1, 1, TopLeft()], letter; font = :bold, fontsize = 16,
+    Label(gp[1, 1, TopLeft()], uppercase(letter); font = :bold, fontsize = 22,
           padding = (0, 6, 4, 0), halign = :right)
 
 # --------------------------------------------------------------------------

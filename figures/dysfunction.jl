@@ -7,7 +7,8 @@
 # stimulation. The sweep goes as low as the equations allow: ETC and ANT reach
 # 5 %, F1F0 stops at 25 %, below which matrix NADH fills the pyridine pool and
 # NAD+ goes negative inside a logarithm. Wherever a single inhibited level is
-# shown it is 25 %, which all three reach.
+# shown it is 5 % for ETC and ANT, the paper's near-maximal case, and 25 % for
+# F1F0, the lowest it reaches.
 
 include(joinpath(@__DIR__, "make.jl"))   # simulate, state, fluxes, axis helpers
 
@@ -19,7 +20,7 @@ const LEVELS = (
     ANT  = [1.0, 0.75, 0.5, 0.25, 0.1, 0.05],
 )
 const TARGETS = (ETC = :k_ETC, F1F0 = :V_F1F0, ANT = :V_ANT)
-const SHOWN = 0.25
+const SHOWN = (ETC = 0.05, F1F0 = 0.25, ANT = 0.05)   # the level each single-level panel shows
 const TEND = 2000.0
 const PERIOD = 25.0                      # ms between stimuli at 40 Hz
 const STEADY = 1000.0                    # a stimulus well into the force plateau
@@ -92,9 +93,9 @@ for target in keys(TARGETS), level in LEVELS[target]
     elapsed = @elapsed runs[key] = analyze(simulate_inhibited(target, level)...)
     @info "run" key elapsed runs[key].retcode runs[key].NADH_max_fraction runs[key].ROS_max
 end
-run(target, level = SHOWN) = level == 1.0 ? runs[(:control, 1.0)] : runs[(target, level)]
+run(target, level = SHOWN[target]) = level == 1.0 ? runs[(:control, 1.0)] : runs[(target, level)]
 shown = (control = run(:control, 1.0), ETC = run(:ETC), F1F0 = run(:F1F0), ANT = run(:ANT))
-label(name) = name === :control ? "control" : "$(name) at $(round(Int, 100SHOWN)) %"
+label(name) = name === :control ? "control" : "$(name) at $(round(Int, 100 * SHOWN[name])) %"
 
 percent(target) = 100 .* LEVELS[target]
 const XTICKS = ([5, 10, 25, 50, 75, 100], ["5", "10", "25", "50", "75", "100"])
