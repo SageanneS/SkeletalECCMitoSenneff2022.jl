@@ -74,6 +74,28 @@ Force is `A2`, the post-power-stroke filament concentration, with its 0.23 resti
 
 The paper (§2.7) does not state the stimulus amplitude, fiber radius or time window. The values here are the ones the paper's figures were generated with.
 
+![Figure 2: membrane potential, SR release and mitochondrial uptake, bulk calcium, and force at 1, 40 and 125 Hz](figures/figure2.png)
+
+- Peak mitochondrial calcium rises from half the myoplasmic peak at 1 Hz to nearly equal to it at 125 Hz.
+- At 125 Hz the bulk SR empties to under 1000 µM within 100 ms, and release and uptake per stimulus fall with it.
+- The twitch peaks at 19 ms; 40 Hz tetanizes at a third of the 125 Hz force, with the fusion ripple still visible.
+
+Mitochondrial uptake is plotted per unit mitochondrial volume, which is the scale the paper uses for it; the other fluxes are the rate laws as written.
+
+### Figure 3: calcium-activated OXPHOS at 40 Hz
+
+![Figure 3: inner-membrane potential and uptake, ATP synthesis and translocation, NADH oxidation, and matrix nucleotides over 1 s at 40 Hz](figures/figure3.png)
+
+- Every action potential costs the inner membrane several mV, and uptake pulses with it.
+- Matrix ATP is gone by 400 ms: the ADP/ATP partition inverts near 250 ms, and translocator flux collapses once there is no ATP left to export.
+- NADH climbs throughout, as calcium-activated dehydrogenase supply outruns oxidation by the electron transport chain.
+
+Both figures regenerate from the package:
+
+```
+julia --project=figures figures/make.jl
+```
+
 ## Known model behavior
 
 **Matrix ADP goes negative during the opening transient**, reaching −412.30 µM at 2.343 ms after crossing zero at 0.069 ms. It is a property of the equations, not the integrator: unchanged across tolerances from 1e-6 to 1e-10, and identical at 1, 40 and 125 Hz, so the excursion is set by the initial condition rather than by stimulation.
@@ -88,6 +110,8 @@ Two related limits, both properties of the equations:
 - **The excursion is not self-limiting.** Run unstimulated, `ADPm_t` reaches −2216 µM at 9 ms, swings to +7763 µM at 2 s and back to −4466 µM at 5 s — matrix ATP then exceeding the whole pool at 14 466 µM — and the integration fails at 10 s. That is well outside the stimulated, sub-4 s window the model is posed for.
 
 Smaller things that surprise readers:
+
+- **The crossbridge states do not start at rest.** `A1` and `A2` begin at 0.23 and relax to about 0.02 once the twitch is over, so force measured from the starting value goes below zero after 45 ms (Figure 2j). At 40 and 125 Hz the stimulus keeps them above it.
 
 - **The ROS machinery is dormant over 500 ms.** `ROS` gates the RyR release rate at 100 µM and 10 mM, and inhibits SERCA above 81.5 µM, but the model reaches under 0.3 µM in the Figure 2 window, so none of those branches fire.
 - **The chloride gate's half-activation equals its slope.** Both are 150 mV. `ChannelRates(V_Cl = 70.0)` separates them, cutting the resting chloride current from 14.9 to 9.3 µA/cm².
