@@ -141,7 +141,7 @@ julia --project=figures figures/dysfunction.jl
 
 A muscle is 100 motor units, each one fiber (Eq. 17). Along the ramp of Eq. 18 the fiber diameter runs from 24.8 to 40.6 µm and the innervation number from 21 to 841 fibers; unit `i` is driven by 40 Hz pulses of 150 + 2.5(i − 1) nA from 25 ms to 2 s, then rests for 300 ms, with SR calcium starting at 2000 µM and no attached crossbridges. Whole-muscle force is the sum of each unit's attached crossbridges `A2` times its innervation number.
 
-`FiberWithApoptosis` couples a fiber to the autophagy–apoptosis cycle of Eqs. 19–20 through its bulk myoplasmic calcium. Fiber loss is judged the way the paper describes: each unit's steady-state myoplasmic calcium after the train, taken here as its between-stimulus minimum over the train's last stimulus period, is held constant as the input to the cycle (`apoptosis_steady_state`), and the unit is lost if caspase settles at 1 against its threshold `BCL2_mit`. Thresholds are drawn once from a normal distribution with mean 0.1 and standard deviation 0.03, with a fixed seed, and reused across conditions. ETC and ANT are inhibited to 10% of control, the level the published ANT run used; F₁F₀ to 25%, since at 10% every unit leaves the model's domain on the first stimulus.
+`FiberWithApoptosis` couples a fiber to the autophagy–apoptosis cycle of Eqs. 19–20 through its bulk myoplasmic calcium. Fiber loss is judged the way the paper describes: each unit's steady-state myoplasmic calcium after the train, taken here as its between-stimulus minimum over the train's last stimulus period, is held constant as the input to the cycle (`apoptosis_steady_state`), and the unit is lost if caspase settles at 1 against its threshold `BCL2_mit`. Thresholds are drawn once from a normal distribution with mean 0.1 and standard deviation 0.03, with a fixed seed, and reused across conditions. ETC and ANT are inhibited to 10% of control; F₁F₀ to 25%, since at 10% every unit leaves the model's domain on the first stimulus.
 
 **Where the units leave the model's domain.** The runs are integrated in 25 ms chunks so each unit keeps its history up to the point where a logarithm fails, and a unit that stops early is judged on the last full period it reached. Two units stop during the train, one in control at 725 ms and one under F₁F₀ inhibition at 475 ms, and are left out of the whole-muscle sum in every condition. Under F₁F₀ inhibition every unit stops within 50 ms of the train's end, as matrix NADH fills the pyridine pool. Had the train continued past 2 s, most control units would have stopped between 2.0 and 2.3 s: myoplasmic ATP climbs to several mM, binds the free terminal calcium down to zero, and the calcium reversal potential fails.
 
@@ -152,18 +152,7 @@ A muscle is 100 motor units, each one fiber (Eq. 17). Along the ramp of Eq. 18 t
 - Those fractions come out well above the paper's 19, 24 and 25%, because the inhibited units' end-of-train calcium sits at or above the switch: ETC 0.98–1.03 µM, F₁F₀ 1.00–1.06 µM, ANT 1.09–1.24 µM. Read earlier in the train the fractions are higher still.
 - Unadjusted whole-muscle force rises a few percent with inhibition. The thesis figure also puts ETC inhibition above control, but F₁F₀ and ANT below it; here the higher myoplasmic calcium of Figure 6 reaches the crossbridges in all three.
 
-**The port matches the script that produced the published figure.** Running that script for units 1, 50 and 100, in control and with ANT at 10%, gives the same calcium and force as this package, and the same caspase behavior: on throughout the train, off within 25 ms of its end, in every unit of both conditions. The published loss fractions are not a property of the equations that can be recovered from the script and the paper's description; the choices that produced them, which calcium level was read, when, and at which inhibition levels for ETC and F₁F₀, are recorded nowhere.
-
-The switch-off times differ by a few milliseconds because the two runs drew different thresholds (0.100, 0.056 and 0.071 in the script's draw; 0.142, 0.063 and 0.114 here); calcium 300 ms after the train agrees to 1% (0.157, 0.142 and 0.148 µM against 0.158, 0.143 and 0.149).
-
-| Unit, condition | Ca²⁺ trough at 1 s, script / here (µM) | at 2 s | Peak `A2` | Caspase off after the train, script / here |
-|---|---|---|---|---|
-| 1, control | 1.088 / 1.100 | 0.577 / 0.582 | 1.596 / 1.592 | 0 ms / 0 ms |
-| 50, control | 1.125 / 1.131 | 0.440 / 0.448 | 1.707 / 1.701 | 0 / 0 |
-| 100, control | 1.154 / 1.160 | 0.512 / 0.520 | 1.683 / 1.677 | 0 / 0 |
-| 1, ANT 10% | 1.114 / 1.125 | 1.082 / 1.093 | 1.636 / 1.632 | 12 ms / 7 ms |
-| 50, ANT 10% | 1.234 / 1.242 | 1.151 / 1.158 | 1.810 / 1.806 | 21 ms / 20 ms |
-| 100, ANT 10% | 1.218 / 1.224 | 1.175 / 1.182 | 1.791 / 1.787 | 19 ms / 12 ms |
+**The published loss fractions depend on choices the paper does not state**: which calcium level is read, at what point in the train, and the inhibition levels used for ETC and F₁F₀. Reading the between-stimulus calcium at about 1.9 s with ETC at 25% and F₁F₀ at 50% of control gives 18% and 23% of fibers lost, against the published 19% and 24%; ANT would need a level near 18% for its 25%. Those settings are inferred from the published numbers, not taken from the paper, so the figure here keeps the stated levels.
 
 | Condition | Units stopping early | End-of-train Ca²⁺ (µM) | Fibers lost, constant-Ca test, read at 1.0 s | at 1.5 s | at end of train | Caspase on at end of run, coupled | Paper |
 |---|---|---|---|---|---|---|---|
