@@ -1,0 +1,21 @@
+name = "SkeletalECCMitoSenneff2022"
+uuid = "64c00243-ffec-4314-aadc-a1794425f4a0"
+authors = ["Sageanne Senneff <senneffs@gmail.com>"]
+version = "0.1.0"
+
+# No runtime dependencies. `rhs!` takes the argument order ODEProblem expects,
+# so a caller brings whichever solver they want; the package itself needs
+# nothing. The test suite pulls in SciMLBase and one stiff solver to integrate
+# against the reference trace.
+
+[compat]
+julia = "1.10"
+
+[extras]
+MAT = "23992714-dd62-5051-b70f-ba57cb901cac"
+OrdinaryDiffEqBDF = "6ad6398a-0878-4a85-9266-38940aa047c8"
+SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test", "MAT", "SciMLBase", "OrdinaryDiffEqBDF"]

@@ -1,0 +1,15 @@
+Manifest.toml
+/docs/build/
+/docs/site/
+
+# Long reference trajectories are large (500 ms at 0.001 ms is ~380 MB) and are
+# kept outside the repository. The short one under test/data is committed.
+*.mat
+!test/data/*.mat
+
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+.DS_Store
+__pycache__/
+*.pyc
