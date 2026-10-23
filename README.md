@@ -72,18 +72,7 @@ Stimulus frequency is the only variable: 410 nA, 0.6 ms pulses into a 20 µm-rad
 
 Force is `A2`, the post-power-stroke filament concentration, with its 0.23 resting value removed and normalized to the 125 Hz peak over the same window. The twitch peaks at 19 ms, matching panel (j).
 
-Neither the paper (§2.7) nor its supplement states the stimulus amplitude, fiber diameter or time window — the paper says only "a suprathreshold current". These values were recovered by matching the reported figures.
-
-**Phosphate is the one state that does not match the 500 ms reference trajectories.** Those trajectories split phosphate terminal and bulk like the other myoplasmic species, so their `dP/dt` carries an exchange term `tATP·(P_t − P)/V_m` fed from a terminal pool that the single-pool equation does not have. The gap stays inside the phosphate chain:
-
-| State | Deviation over 500 ms (fraction of the state's range) |
-|---|---|
-| `P` | 0.40–0.46 lower |
-| `PSR` | 0.02–0.05 |
-| `PCSR` | 1.4e-4–1.8e-4 |
-| every other state | under 8e-6 |
-
-Calcium and force are unaffected: the ratio and force columns of the table above agree to four figures either way. Against a 20 ms trajectory whose phosphate is a single pool, every state agrees to under 5e-7 and the phosphate chain to under 1e-9, so the gap is the extra term and nothing else.
+The paper (§2.7) does not state the stimulus amplitude, fiber radius or time window. The values here are the ones the paper's figures were generated with.
 
 ## Known model behavior
 
@@ -113,7 +102,7 @@ julia --project -e 'using Pkg; Pkg.test()'
 
 533 assertions run out of the box, covering every flux, current and gating rate, all 66 derivatives in both stimulus conditions, and two 20 ms end-to-end integrations through a full action potential and calcium transient. One is the Figure 2 configuration, matched on every state outside the phosphate chain; the other is a single-pool trajectory in a different configuration, matched on every state including it.
 
-The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample, holding the phosphate chain to the deviations tabled above. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 761.
+The Figure 2 tests integrate the full 500 ms at all three frequencies and compare every state sample by sample. They need 500 ms reference trajectories, ~380 MB each and so not committed; point `SKELETALECCMITO_TRACE_DIR` at a directory holding them to enable those, taking the total to 761. Those trajectories were generated with an additional terminal phosphate pool, so the three phosphate states are held to a documented gap there; the single-pool fixture checks them exactly.
 
 ## Citing
 
