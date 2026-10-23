@@ -35,7 +35,9 @@ export Anatomy, Conductances, ChannelRates, Contraction, Mitochondria,
        S_inf, tau_S, f_Ca_inf, tau_fCa, kC, kC_minus,
        E_K, I_KDR, G_KIR, I_KIR, I_Na, I_Cl, I_NaK, I_Ca, I_membrane, I_trans,
        FiberModel, rhs!,
-       force
+       force,
+       Apoptosis, FiberWithApoptosis, APOPTOSIS_STATE_NAMES, N_APOPTOSIS,
+       apoptosis_index, apoptosis_initial_state, apoptosis_rhs!, motor_unit_ramp
 
 include("parameters.jl")
 include("state.jl")
@@ -43,6 +45,7 @@ include("stimulus.jl")
 include("fluxes.jl")
 include("currents.jl")
 include("rhs.jl")
+include("apoptosis.jl")
 
 """
     force(u; rest = 0.23, normalizer = 1.0)

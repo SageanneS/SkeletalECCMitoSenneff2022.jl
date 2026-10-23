@@ -559,6 +559,59 @@ include("rhs_reference.jl")
         @test maximum(column(X, :Cai_t)) > 40
     end
 
+    @testset "calcium-stimulated apoptosis" begin
+        a = Apoptosis()
+        y0 = apoptosis_initial_state(a)
+        @test length(y0) == N_APOPTOSIS == 11
+        @test apoptosis_index(:Stress) == NSTATES + 1
+        @test apoptosis_index(:BECN1P) == NSTATES + 11
+
+        dy = similar(y0)
+        apoptosis_rhs!(dy, y0, a, 0.1)
+        # stress builds at k_sb and is relieved in proportion to autophagy
+        @test dy[1] ≈ a.k_sb - (a.k_rb + a.k_ra * 0.774) * 0.03
+        # no caspase, so the beclin scaffold is untouched
+        @test dy[10] == 0
+        # at rest BH3 sits below the mitochondrial BCL2 threshold: caspase stays off
+        @test dy[9] == 0
+
+        # raising BH3 above the threshold switches caspase toward 1
+        y = copy(y0); y[8] = a.BCL2_mit + 0.01
+        apoptosis_rhs!(dy, y, a, 0.1)
+        @test dy[9] ≈ a.gamma_C * (1 - 0)
+        # and a fiber with a lower threshold reaches it sooner
+        low = Apoptosis(BCL2_mit = 0.05)
+        apoptosis_rhs!(dy, y0, low, 0.1)
+        @test dy[9] ≈ low.gamma_C
+
+        # high myoplasmic calcium drives BH3 up and mTOR down
+        apoptosis_rhs!(dy, y0, a, 5.0)
+        @test dy[8] > 0
+        @test dy[6] < 0
+
+        # the coupled model reproduces the fiber's derivatives exactly and
+        # appends the apoptosis ones
+        fiber = FiberModel()
+        coupled = FiberWithApoptosis(fiber, a)
+        x0 = initial_state(coupled)
+        @test length(x0) == NSTATES + N_APOPTOSIS
+        @test x0[1:NSTATES] == initial_state(fiber)
+        dx = similar(x0)
+        rhs!(dx, x0, coupled, 0.0)
+        dfiber = similar(initial_state(fiber))
+        rhs!(dfiber, initial_state(fiber), fiber, 0.0)
+        @test dx[1:NSTATES] == dfiber
+        apoptosis_rhs!(dy, y0, a, x0[stateindex(:Cai)])
+        @test dx[NSTATES + 1:end] == dy
+        @test (@allocated rhs!(dx, x0, coupled, 0.0)) == 0
+
+        # Eq. 18: the ramp runs from the lower bound at unit 1 toward the upper
+        # bound, in the form the paper's population uses
+        @test motor_unit_ramp(1, 24.8, 40.6) ≈ 24.8 + (40.6 - 24.8)^(-0.01) * 100^(-0.01) / 100
+        @test motor_unit_ramp(1, 24.8, 40.6) < motor_unit_ramp(50, 24.8, 40.6) < motor_unit_ramp(100, 24.8, 40.6) < 40.6
+        @test motor_unit_ramp(1, 21.0, 841.0) ≈ 21.0 atol = 0.1
+    end
+
     @testset "force observable" begin
         p = FiberParameters()
         u0 = initial_state(p)
