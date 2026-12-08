@@ -4,11 +4,10 @@
 #
 # Each of ETC, F1F0 and ANT is inhibited by scaling its maximal rate to a
 # fraction of the control value, in the Figure 2 fiber, over 2 s of 40 Hz
-# stimulation. The sweep goes as low as the equations allow: ETC and ANT reach
-# 5 %, F1F0 stops at 25 %, below which matrix NADH fills the pyridine pool and
-# NAD+ goes negative inside a logarithm. Wherever a single inhibited level is
-# shown it is 5 % for ETC and ANT, the paper's near-maximal case, and 25 % for
-# F1F0, the lowest it reaches.
+# stimulation. The sweep goes as low as the equations allow: ETC reaches 5 %,
+# F1F0 and ANT stop at 25 %, below which terminal matrix NADH exceeds the
+# pyridine pool and NAD+ is negative. Wherever a single inhibited level is
+# shown it is the lowest that target reaches.
 
 include(joinpath(@__DIR__, "make.jl"))   # simulate, state, fluxes, axis helpers
 
@@ -17,10 +16,10 @@ using Statistics: mean
 const LEVELS = (
     ETC  = [1.0, 0.75, 0.5, 0.25, 0.1, 0.05],
     F1F0 = [1.0, 0.75, 0.5, 0.25],
-    ANT  = [1.0, 0.75, 0.5, 0.25, 0.1, 0.05],
+    ANT  = [1.0, 0.75, 0.5, 0.25],
 )
 const TARGETS = (ETC = :k_ETC, F1F0 = :V_F1F0, ANT = :V_ANT)
-const SHOWN = (ETC = 0.05, F1F0 = 0.25, ANT = 0.05)   # the level each single-level panel shows
+const SHOWN = (ETC = 0.05, F1F0 = 0.25, ANT = 0.25)   # the level each single-level panel shows
 const TEND = 2000.0
 const PERIOD = 25.0                      # ms between stimuli at 40 Hz
 const STEADY = 1000.0                    # a stimulus well into the force plateau
@@ -58,16 +57,15 @@ function analyze(model, sol)
 
     # bulk myoplasmic hydrolysis and SERCA, as the right-hand side evaluates them
     NaK_t = I_NaK.(Ref(model.tubule), Ref(r), X(:u), X(:Ko_t), X(:ATP))
-    HYD = J_HYD.(Ref(mito), Ref(con), X(:ROS), X(:Cai), X(:ATP), NaK_t)
-    SERCA = J_SERCA.(Ref(con), Ref(mito), X(:ROS), X(:Cai), X(:ATP))
+    HYD = J_HYD.(Ref(mito), Ref(con), X(:Cai), X(:ATP), NaK_t)
+    SERCA = J_SERCA.(Ref(con), X(:Cai), X(:ATP))
     o = X(:o_0) .+ X(:o_1) .+ X(:o_2) .+ X(:o_3) .+ X(:o_4)
     gate = r.ca_inactivation ? X(:f_Ca) : ones(length(t))
-    RyR = J_RyR.(Ref(r), X(:ROS_t), o, gate, X(:CaSR_t), X(:Cai_t))
+    RyR = J_RyR.(Ref(r), o, gate, X(:CaSR_t), X(:Cai_t))
 
     return (
         t = t, Psi = Psi, retcode = sol.retcode,
         NADH_max_fraction = maximum(X(:NADHm_t)) / mito.NADm_tot,
-        ROS_max = maximum(X(:ROS_t)),
         # deviation from the initial 190 mV during the last pulse of the first
         # second, and the between-stimuli value just before it
         peak_to_peak = maximum(abs.(Psi[window(STEADY - PERIOD, STEADY)] .- Psi[1])),
@@ -91,7 +89,8 @@ for target in keys(TARGETS), level in LEVELS[target]
     key = level == 1.0 ? (:control, 1.0) : (target, level)
     haskey(runs, key) && continue
     elapsed = @elapsed runs[key] = analyze(simulate_inhibited(target, level)...)
-    @info "run" key elapsed runs[key].retcode runs[key].NADH_max_fraction runs[key].ROS_max
+    @info "run" key elapsed runs[key].retcode runs[key].NADH_max_fraction
+    runs[key].NADH_max_fraction < 1 || error("$key: terminal NADH exceeds the pyridine pool, so NAD+ is negative")
 end
 run(target, level = SHOWN[target]) = level == 1.0 ? runs[(:control, 1.0)] : runs[(target, level)]
 shown = (control = run(:control, 1.0), ETC = run(:ETC), F1F0 = run(:F1F0), ANT = run(:ANT))

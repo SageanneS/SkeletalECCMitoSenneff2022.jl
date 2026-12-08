@@ -40,13 +40,14 @@ function fluxes(model, sol)
     o = X(:o_0) .+ X(:o_1) .+ X(:o_2) .+ X(:o_3) .+ X(:o_4)
     MCU_t = J_MCU.(Ref(mito), X(:Cai_t), X(:Psi_t))
     MCU = J_MCU.(Ref(mito), X(:Cai), X(:Psi))
+    ANT = J_ANT.(Ref(mito), X(:ADP), X(:ATP), X(:Psi), X(:ADPm), X(:ATPm))
     return (
-        RyR   = J_RyR.(Ref(r), X(:ROS_t), o, X(:f_Ca), X(:CaSR_t), X(:Cai_t)),
+        RyR   = J_RyR.(Ref(r), o, X(:f_Ca), X(:CaSR_t), X(:Cai_t)),
         MCU_t = MCU_t ./ v.Vm_t,
         MCU   = MCU ./ v.Vm,
         MCU_total = (MCU_t .+ MCU) ./ (v.Vm_t + v.Vm),
-        F1F0  = J_F1F0.(Ref(mito), X(:ATPm), X(:Psi), X(:ADPm)),
-        ANT   = J_ANT.(Ref(mito), X(:ADP), X(:ATP), X(:Psi), X(:ADPm), X(:ATPm)),
+        F1F0  = J_F1F0.(Ref(mito), X(:ATPm), X(:Psi), X(:ADPm), ANT),
+        ANT   = ANT,
         ETC   = J_ETC.(Ref(mito), X(:NADHm), X(:Psi)),
     )
 end

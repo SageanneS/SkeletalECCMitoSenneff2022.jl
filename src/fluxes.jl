@@ -15,25 +15,22 @@ J_ETC(m::Mitochondria, NADHm, Psi) =
     m.k_ETC * (NADHm / (m.q_3 + NADHm)) * inv(1 + exp((Psi - m.q_4) / m.q_5))
 
 """
-    J_F1F0(m::Mitochondria, ATPm, Psi, ADPm = nothing)
+    J_F1F0(m::Mitochondria, ATPm, Psi)
+    J_F1F0(m::Mitochondria, ATPm, Psi, ADPm, ANT)
 
-Rate of mitochondrial ATP synthesis (Eq. 12).
+Rate of mitochondrial ATP synthesis (Eq. 12), inhibited by matrix ATP through
+`q_6/(q_6 + ATPm)`.
 
-Inhibited by matrix ATP through `q_6/(q_6 + ATPm)`, with no ADP substrate
-term, so it does not slow as ADP is exhausted. That is what lets `ADPm` pass
-through zero — see "Known model behavior" in the README.
-
-Passing `ADPm` with `m.adp_km > 0` applies the substrate limitation
-`ADPm/(adp_km + ADPm)`, which makes zero an equilibrium. Off by default.
+The five-argument form is the one the right-hand side uses. It keeps matrix
+ADP from falling below zero: once `ADPm` is exhausted, synthesis runs no faster
+than the translocator flux `ANT` delivers ADP.
 """
-function J_F1F0(m::Mitochondria, ATPm, Psi, ADPm = nothing)
-    J = m.V_F1F0 * (m.q_6 / (m.q_6 + ATPm)) * inv(1 + exp((m.q_7 - Psi) / m.q_8))
-    if m.adp_km > 0
-        ADPm === nothing &&
-            throw(ArgumentError("adp_km > 0 requires ADPm to be supplied to J_F1F0"))
-        J *= ADPm / (m.adp_km + ADPm)
-    end
-    return J
+J_F1F0(m::Mitochondria, ATPm, Psi) =
+    m.V_F1F0 * (m.q_6 / (m.q_6 + ATPm)) * inv(1 + exp((m.q_7 - Psi) / m.q_8))
+
+function J_F1F0(m::Mitochondria, ATPm, Psi, ADPm, ANT)
+    J = J_F1F0(m, ATPm, Psi)
+    return ADPm > 0 ? J : min(J, ANT)
 end
 
 """
@@ -63,8 +60,10 @@ J_Hleak(m::Mitochondria, Psi) = m.q_9 * Psi + m.q_10
 Rate of change of matrix ADP. `dATPm/dt` is the exact negative of this, so the
 matrix adenine pool is conserved by construction.
 """
-dADPm_dt(m::Mitochondria, ADP, ATP, Psi, ADPm, ATPm, volume) =
-    (J_ANT(m, ADP, ATP, Psi, ADPm, ATPm) - J_F1F0(m, ATPm, Psi, ADPm)) / volume
+function dADPm_dt(m::Mitochondria, ADP, ATP, Psi, ADPm, ATPm, volume)
+    ANT = J_ANT(m, ADP, ATP, Psi, ADPm, ATPm)
+    return (ANT - J_F1F0(m, ATPm, Psi, ADPm, ANT)) / volume
+end
 
 # ---------------------------------------------------------------------------
 # Conservation
@@ -155,42 +154,12 @@ and by membrane potential, inhibited by matrix calcium.
 J_AGC(m::Mitochondria, Cai, Cam, Psi) =
     m.V_AGC * (Cai / (m.K_AGC + Cai)) * (m.q_2 / (m.q_2 + Cam)) * exp(m.p_4 * Psi)
 
-"""
-    E_NAD(m::Mitochondria, NADHm; T = 273 + 37.0)
-
-NAD redox potential in mV — the potential for NAD+ to be reduced to NADH by
-the electron transport chain.
-
-The Nernst slope `z = 2.303·R·T/F` is recomputed from `T` here rather than
-carried as a parameter, so it tracks the temperature actually used.
-"""
-function E_NAD(m::Mitochondria, NADHm; T = 273 + 37.0)
-    z = 2.303 * GAS_R * T / FARADAY
-    return m.EmN0 + (z / 2) * log(NADm(m, NADHm) / NADHm)
-end
-
-"""
-    J_ROS(m::Mitochondria, NADHm, volume; T = 273 + 37.0)
-
-Rate of reactive oxygen species accumulation in µM/ms, steeply dependent on the
-NAD+/NADH ratio through [`E_NAD`](@ref) (Supplementary Material A).
-
-The potential difference enters as `1/(1 - (E_NAD - Em/KmROS))`, a rational
-function rather than the exponential sigmoid this family of expressions is
-usually written with.
-
-Either way the rate is tiny: ROS stays under 0.3 uM after 500 ms, far below the
-81.5 uM threshold at which it first acts on any other flux.
-"""
-J_ROS(m::Mitochondria, NADHm, volume; T = 273 + 37.0) =
-    m.V_ROS * inv(1 - (E_NAD(m, NADHm; T) - m.Em / m.KmROS)) / volume
-
 # ---------------------------------------------------------------------------
 # SR calcium release and uptake
 # ---------------------------------------------------------------------------
 
 """
-    J_RyR(r::ChannelRates, ROS, o, f_Ca, CaSR, Cai)
+    J_RyR(r::ChannelRates, o, f_Ca, CaSR, Cai)
 
 Calcium release from the SR through the ryanodine receptor (Eq. 4).
 
@@ -204,35 +173,23 @@ concentrations. That space is 1% of myoplasmic volume, so it runs an order of
 magnitude above bulk during a transient: about 49 µM against under 3 µM at
 20 ms. `f_Ca` reads the same terminal calcium, so inactivation sees the local
 concentration too.
-
-The rate constant steps down at two ROS thresholds — from `r.i2` to `r.i2_low`
-above `r.ROS_low`, then to `r.i2_high` above `r.ROS_high`. Both sit far above
-the ROS levels the model reaches over 500 ms, so this branch is dormant there.
 """
-function J_RyR(r::ChannelRates, ROS, o, f_Ca, CaSR, Cai)
-    scale = ROS >= r.ROS_high ? r.i2_high : ROS >= r.ROS_low ? r.i2_low : r.i2
-    return scale * o * f_Ca * (CaSR - Cai)
-end
+J_RyR(r::ChannelRates, o, f_Ca, CaSR, Cai) = r.i2 * o * f_Ca * (CaSR - Cai)
 
 """
-    J_SERCA(c::Contraction, m::Mitochondria, ROS, Cai, ATP)
+    J_SERCA(c::Contraction, Cai, ATP)
 
 Calcium uptake into the SR by the SERCA pump (Eq. 8), cooperative in
 myoplasmic calcium and dependent on myoplasmic ATP.
 
-Above `m.KROS` the pump is inhibited by ROS through
-`1/(KmROS/ROS + 1 + ROS/KROS)`. Note `m.KmROS` is negative (-9.9 µM).
-
 The half-activation constant is not raised to the Hill coefficient:
 the calcium term is `Cai^n_S / (Kcsr + Cai^n_S)`, as in Eq. 8.
 """
-function J_SERCA(c::Contraction, m::Mitochondria, ROS, Cai, ATP)
-    J = c.vusr * (Cai^c.n_S / (c.Kcsr + Cai^c.n_S)) * (ATP / (c.Kasr + ATP))
-    return ROS >= m.KROS ? J * inv(m.KmROS / ROS + 1 + ROS / m.KROS) : J
-end
+J_SERCA(c::Contraction, Cai, ATP) =
+    c.vusr * (Cai^c.n_S / (c.Kcsr + Cai^c.n_S)) * (ATP / (c.Kasr + ATP))
 
 """
-    J_HYD(m::Mitochondria, c::Contraction, ROS, Cai, ATP, I_NaK_t = 0)
+    J_HYD(m::Mitochondria, c::Contraction, Cai, ATP, I_NaK_t = 0)
 
 ATP hydrolysis: the SERCA pump at half its calcium flux, plus a baseline
 demand saturating in ATP, plus the sodium-potassium pump at a fifth of its
@@ -242,9 +199,9 @@ current.
 only — the terminal arm is called without it. Passing a current here for the
 terminal compartment would double-count the pump.
 """
-J_HYD(m::Mitochondria, c::Contraction, ROS, Cai, ATP, I_NaK_t = 0) =
+J_HYD(m::Mitochondria, c::Contraction, Cai, ATP, I_NaK_t = 0) =
     I_NaK_t / 5 +
-    J_SERCA(c, m, ROS, Cai, ATP) / 2 +
+    J_SERCA(c, Cai, ATP) / 2 +
     m.k_HYD * (ATP / (ATP + m.K_h))
 
 """

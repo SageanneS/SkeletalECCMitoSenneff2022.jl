@@ -3,7 +3,7 @@ The full right-hand side.
 
 `FiberModel` holds the parameters together with everything derived from them
 that does not change during a run — compartment volumes, segment geometry and
-the two `Membrane` values. `rhs!` then evaluates all 66 derivatives.
+the two `Membrane` values. `rhs!` then evaluates all 64 derivatives.
 
 Three places where the model departs from a symmetry a reader might assume are
 marked in the source where they occur:
@@ -48,7 +48,7 @@ initial_state(model::FiberModel; kwargs...) =
 """
     rhs!(dx, x, model::FiberModel, t)
 
-Evaluate all 66 derivatives at state `x` and time `t` in ms, writing into `dx`.
+Evaluate all 64 derivatives at state `x` and time `t` in ms, writing into `dx`.
 
 The argument order is the one `OrdinaryDiffEq` expects, so this can be passed
 straight to `ODEProblem`. The state vector is `x` rather than `u` because `u`
@@ -74,7 +74,7 @@ function rhs!(dx, x, model::FiberModel, t)
     CaT, CaCaT, D0, D1, D2, A1, A2,
     P, PSR, PCSR,
     Cam_t, Cam, NADHm_t, NADHm, ADPm_t, ADPm, ATPm_t, ATPm,
-    Psi_t, Psi, ROS_t, ROS,
+    Psi_t, Psi,
     Cao_t, Ko_t, Ki_t, Ko, Ki = x
 
     o = o_0 + o_1 + o_2 + o_3 + o_4
@@ -132,9 +132,9 @@ function rhs!(dx, x, model::FiberModel, t)
 
     # --- Fluxes, terminal and bulk ----------------------------------------
     ICa = I_Ca(tub, u, o, gate, Cai_t, Cao_t)
-    RyR = J_RyR(r, ROS_t, o, gate, CaSR_t, Cai_t)
-    SERCA_t = J_SERCA(con, mito, ROS_t, Cai_t, ATP_t)
-    SERCA = J_SERCA(con, mito, ROS, Cai, ATP)
+    RyR = J_RyR(r, o, gate, CaSR_t, Cai_t)
+    SERCA_t = J_SERCA(con, Cai_t, ATP_t)
+    SERCA = J_SERCA(con, Cai, ATP)
     MCU_t, MCU = J_MCU(mito, Cai_t, Psi_t), J_MCU(mito, Cai, Psi)
     NCX_t, NCX = J_NCX(mito, Cai_t, Cam_t, Psi_t), J_NCX(mito, Cai, Cam, Psi)
     mPTP_t = J_mPTP(mito, Cai_t, Cam_t, Psi_t, mito.Cam_thresh_T)
@@ -142,8 +142,8 @@ function rhs!(dx, x, model::FiberModel, t)
     ANT_t = J_ANT(mito, ADP_t, ATP_t, Psi_t, ADPm_t, ATPm_t)
     ANT = J_ANT(mito, ADP, ATP, Psi, ADPm, ATPm)
     NaK_t = I_NaK(tub, r, u, Ko_t, ATP)
-    HYD_t = J_HYD(mito, con, ROS_t, Cai_t, ATP_t)
-    HYD = J_HYD(mito, con, ROS, Cai, ATP, NaK_t)
+    HYD_t = J_HYD(mito, con, Cai_t, ATP_t)
+    HYD = J_HYD(mito, con, Cai, ATP, NaK_t)
 
     # --- Myoplasmic calcium and buffers -----------------------------------
     dx[24] = mito.f_c * (-MCU_t + NCX_t - mPTP_t) / V_t +
@@ -239,8 +239,8 @@ function rhs!(dx, x, model::FiberModel, t)
 
     # --- Mitochondria -----------------------------------------------------
     ETC_t, ETC = J_ETC(mito, NADHm_t, Psi_t), J_ETC(mito, NADHm, Psi)
-    F1F0_t = J_F1F0(mito, ATPm_t, Psi_t, ADPm_t)
-    F1F0 = J_F1F0(mito, ATPm, Psi, ADPm)
+    F1F0_t = J_F1F0(mito, ATPm_t, Psi_t, ADPm_t, ANT_t)
+    F1F0 = J_F1F0(mito, ATPm, Psi, ADPm, ANT)
     PDH_t, PDH = J_PDH(mito, NADHm_t, Cam_t), J_PDH(mito, NADHm, Cam)
     AGC_t, AGC = J_AGC(mito, Cai_t, Cam_t, Psi_t), J_AGC(mito, Cai, Cam, Psi)
 
@@ -256,26 +256,24 @@ function rhs!(dx, x, model::FiberModel, t)
               J_Hleak(mito, Psi_t) - NCX_t - 2 * MCU_t - 2 * mPTP_t - AGC_t) / mito.C_p
     dx[59] = (mito.a1 * ETC - mito.a2 * F1F0 - ANT -
               J_Hleak(mito, Psi) - NCX - 2 * MCU - 2 * mPTP - AGC) / mito.C_p
-    dx[60] = J_ROS(mito, NADHm_t, Vm_t)
-    dx[61] = J_ROS(mito, NADHm, Vm)
 
     # --- Tubular and extracellular ions -----------------------------------
     # Potassium leaves through both potassium currents and is pumped back at
     # two ions per pump cycle. Internal potassium tracks the external change by
     # a fixed volume ratio rather than being conserved against it.
     # Tubular calcium has no decay term, so only the calcium current moves it.
-    dx[62] = ICa / geo.scale
-    dx[63] = (I_KIR(tub, r, u, Ko_t, Ki_t) +
+    dx[60] = ICa / geo.scale
+    dx[61] = (I_KIR(tub, r, u, Ko_t, Ki_t) +
               I_KDR(tub, u, n_t, hk_t, Ko_t, Ki_t) - 2 * NaK_t) / geo.scale -
              (Ko_t - Ko) / p.conductances.tk
-    dx[64] = dx[63] * (15.5 / 25.0)
+    dx[62] = dx[61] * (15.5 / 25.0)
     # The sarcolemmal pump is evaluated at the tubular potential here, and at
     # the sarcolemmal potential everywhere else.
-    dx[65] = (I_KIR(sarco, r, V, Ko, Ki) +
+    dx[63] = (I_KIR(sarco, r, V, Ko, Ki) +
               I_KDR(sarco, V, n, hk, Ko, Ki) -
               2 * I_NaK(sarco, r, u, Ko)) / geo.scale_s -
              (Ko - Ko_t) / p.conductances.tk
-    dx[66] = dx[65] * (15.5 / 25.0)
+    dx[64] = dx[63] * (15.5 / 25.0)
 
     return nothing
 end

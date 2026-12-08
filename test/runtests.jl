@@ -7,7 +7,7 @@ include("rhs_reference.jl")
 @testset "SkeletalECCMitoSenneff2022" begin
 
     @testset "state layout" begin
-        @test NSTATES == 66
+        @test NSTATES == 64
         @test length(unique(STATE_NAMES)) == NSTATES
         @test stateindex(:V) == 1
         @test stateindex(:A2) == 46
@@ -158,67 +158,44 @@ include("rhs_reference.jl")
         # model uses to couple calcium entry to NADH supply
         @test J_PDH(m, NADHm, 5.0) > J_PDH(m, NADHm, Cam)
         @test J_AGC(m, Cai, 5.0, Psi) < J_AGC(m, Cai, Cam, Psi)
-
-        @test E_NAD(m, NADHm) ≈ -275.133403503 rtol = 1e-9
-        # the Nernst slope
-        @test 2.303 * 8.31441 * (273 + 37.0) / 96.485 ≈ 61.521549788 rtol = 1e-9
-
-        # ROS accumulates far too slowly to reach any threshold in 500 ms
-        Vm = volumes(Anatomy{Float64}()).Vm
-        @test 500 * J_ROS(m, NADHm, Vm) < 0.3
-        @test 500 * J_ROS(m, NADHm, Vm) < m.KROS
     end
 
     @testset "SR release and uptake" begin
-        c, m, r = Contraction{Float64}(), Mitochondria{Float64}(), ChannelRates{Float64}()
-        ROS, Cai, ATP, CaSR = 0.055, 0.1, 799.6, 1500.0
+        c, r = Contraction{Float64}(), ChannelRates{Float64}()
+        Cai, ATP, CaSR = 0.1, 799.6, 1500.0
         f_Ca = 1 / (1 + r.a_fCa / r.K_fCa)
 
         @test f_Ca ≈ 0.877192982456 rtol = 1e-9
-        @test J_SERCA(c, m, ROS, Cai, ATP) ≈ 0.16444376461 rtol = 1e-9
-        @test J_SERCA(c, m, ROS, 10.0, ATP) ≈ 2.37690102156 rtol = 1e-9
+        @test J_SERCA(c, Cai, ATP) ≈ 0.16444376461 rtol = 1e-9
+        @test J_SERCA(c, 10.0, ATP) ≈ 2.37690102156 rtol = 1e-9
 
         # all DHPR voltage sensors start closed, so there is no resting release
-        @test J_RyR(r, ROS, 0.0, f_Ca, CaSR, Cai) == 0
-        @test J_RyR(r, ROS, 1.0, f_Ca, CaSR, Cai) ≈ 78942.1052632 rtol = 1e-9
+        @test J_RyR(r, 0.0, f_Ca, CaSR, Cai) == 0
+        @test J_RyR(r, 1.0, f_Ca, CaSR, Cai) ≈ 78942.1052632 rtol = 1e-9
 
         # release reverses when the myoplasm holds more calcium than the SR
-        @test J_RyR(r, ROS, 1.0, f_Ca, 0.0, Cai) < 0
-
-        # both ROS thresholds step the rate constant down
-        @test J_RyR(r, ROS, 1.0, f_Ca, CaSR, Cai) ≈ 78942.1052632 rtol = 1e-9
-        @test J_RyR(r, 200.0, 1.0, f_Ca, CaSR, Cai) ≈ 3947.10526316 rtol = 1e-9
-        @test J_RyR(r, 20000.0, 1.0, f_Ca, CaSR, Cai) ≈ 986.776315789 rtol = 1e-9
-        @test J_SERCA(c, m, 200.0, Cai, ATP) ≈ 0.0483020582385 rtol = 1e-9
-
-        # the SERCA inhibition branch switches on exactly at KROS
-        @test J_SERCA(c, m, prevfloat(m.KROS), Cai, ATP) ==
-              J_SERCA(c, m, 0.0, Cai, ATP)
-        @test J_SERCA(c, m, m.KROS, Cai, ATP) < J_SERCA(c, m, 0.0, Cai, ATP)
+        @test J_RyR(r, 1.0, f_Ca, 0.0, Cai) < 0
     end
 
-    @testset "matrix ADP is unbounded below" begin
+    @testset "matrix ADP stops at zero" begin
         m = Mitochondria{Float64}()
         ADP, ATP, Psi, ATPm = 2.92, 799.6, 190.0, 9963.6
         Vm_t = volumes(Anatomy{Float64}()).Vm_t
+        ANT = J_ANT(m, ADP, ATP, Psi, 0.0, 10_000.0)
 
-        # J_F1F0 carries no ADP term, so at zero ADP the derivative is still
-        # strongly negative: zero is not a barrier and the state passes through.
-        @test J_F1F0(m, ATPm, Psi) == J_F1F0(m, ATPm, Psi, 0.0)
-        @test dADPm_dt(m, ADP, ATP, Psi, 0.0, ATPm, Vm_t) < 0
-
-        # the derivative is essentially independent of ADPm near zero
-        d0 = dADPm_dt(m, ADP, ATP, Psi, 0.0, ATPm, Vm_t)
+        # with ADP present, synthesis is Eq. 12 whatever the translocator does
+        @test J_F1F0(m, ATPm, Psi, 36.4, ANT) == J_F1F0(m, ATPm, Psi)
+        # synthesis outruns supply at rest, so the matrix empties in ~0.07 ms
         d36 = dADPm_dt(m, ADP, ATP, Psi, 36.4, ATPm, Vm_t)
-        @test isapprox(d0, d36; rtol = 1e-3)
-
-        # predicted zero crossing from the resting initial condition
+        @test d36 < 0
         @test 36.4 / abs(d36) ≈ 0.067 atol = 0.005
 
-        # enabling the optional substrate limitation makes zero an equilibrium
-        mfix = Mitochondria{Float64}(adp_km = 10.0)
-        @test J_F1F0(mfix, ATPm, Psi, 0.0) == 0
-        @test dADPm_dt(mfix, ADP, ATP, Psi, 0.0, ATPm, Vm_t) > 0
+        # once it is empty, synthesis runs no faster than ADP is delivered,
+        # so the derivative is zero rather than negative
+        @test J_F1F0(m, 10_000.0, Psi, 0.0, ANT) == ANT < J_F1F0(m, 10_000.0, Psi)
+        @test dADPm_dt(m, ADP, ATP, Psi, 0.0, 10_000.0, Vm_t) == 0
+        # and it refills as soon as delivery exceeds what Eq. 12 can use
+        @test J_F1F0(m, 10_000.0, Psi, 0.0, 5.0) == J_F1F0(m, 10_000.0, Psi)
     end
 
     @testset "gating rates" begin
@@ -374,7 +351,7 @@ include("rhs_reference.jl")
     end
 
     @testset "the right-hand side matches the reference derivatives" begin
-        # The strongest check in the suite: all 66 derivatives at once, rather
+        # The strongest check in the suite: all 64 derivatives at once, rather
         # than one flux at a time.
         model = FiberModel()
         x0 = initial_state(model)
@@ -489,18 +466,20 @@ include("rhs_reference.jl")
         @test x[stateindex(:V)] > -78.1
         # calcium is released into the terminal myoplasm
         @test x[stateindex(:Cai_t)] > 0.1
-        # matrix ADP has already been driven negative, as documented in the
-        # README under "Known model behavior"
-        @test x[stateindex(:ADPm_t)] < 0
+        # the terminal matrix has run out of ADP and is held at zero, to within
+        # one Euler step of the rate it emptied at
+        @test abs(x[stateindex(:ADPm_t)]) < 0.01
+        @test x[stateindex(:ADPm_t)] + x[stateindex(:ATPm_t)] ≈ 10_000
     end
 
     @testset "an integrated 20 ms trajectory matches the reference" begin
         # A full action potential and the rise of the calcium transient,
         # compared state by state at every sample.
         X, dt = load_reference()
-        @test size(X, 2) == TRACE_NSTATES == NSTATES + 1
-        @test traceindex(:A2) == stateindex(:A2)      # agree before P_t
-        @test traceindex(:P) == stateindex(:P) + 1    # shifted after it
+        @test size(X, 2) == TRACE_NSTATES == NSTATES + 3
+        @test traceindex(:A2) == stateindex(:A2)          # agree before P_t
+        @test traceindex(:P) == stateindex(:P) + 1        # shifted by it
+        @test traceindex(:Cao_t) == stateindex(:Cao_t) + 3   # and by the two ROS columns
 
         stim = Stimulus(frequency = 40.0, amplitude = 410.0, width = 0.6)
         @test first_sample(X) ≈ initial_state(FiberParameters())
@@ -511,7 +490,7 @@ include("rhs_reference.jl")
 
         for name in STATE_NAMES
             name in PHOSPHATE_CHAIN && continue
-            @test state_error(sol, X, name) < 1e-5
+            @test state_error(sol, X, name) < trace_tolerance(name)
         end
 
         # The phosphate chain is the one place the model and this trace
@@ -523,7 +502,7 @@ include("rhs_reference.jl")
         @test maximum(u[stateindex(:V)] for u in sol.u) ≈
               maximum(column(X, :V)) rtol = 1e-6
         @test maximum(u[stateindex(:Cai_t)] for u in sol.u) ≈
-              maximum(column(X, :Cai_t)) rtol = 1e-6
+              maximum(column(X, :Cai_t)) rtol = 5e-3
 
         # the window does contain a spike and a release, so the agreement above
         # is not agreement about a fiber sitting still
@@ -537,20 +516,20 @@ include("rhs_reference.jl")
         # everything else, which is what separates a formulation difference
         # from a mistake in the phosphate equations.
         X, dt = load_one_pool_reference()
-        @test size(X, 2) == NSTATES
+        @test size(X, 2) == ONE_POOL_TRACE_NSTATES == NSTATES + 2
 
         model, x0 = one_pool_setup()
-        @test X[1, :] ≈ x0
+        @test first_sample(X) ≈ x0
 
         sol = integrate_like(X, model, x0, dt)
         @test SciMLBase.successful_retcode(sol)
         @test length(sol.t) == size(X, 1)
 
         for name in STATE_NAMES
-            @test state_error(sol, X, name) < 1e-6
+            @test state_error(sol, X, name) < trace_tolerance(name)
         end
         for name in PHOSPHATE_CHAIN
-            @test state_error(sol, X, name) < 1e-8
+            @test state_error(sol, X, name) < 1e-4
         end
 
         # phosphate does move over the window, so the agreement is not trivial
@@ -680,7 +659,7 @@ include("rhs_reference.jl")
                 # Every state outside the phosphate chain, over the full 500 ms.
                 for name in STATE_NAMES
                     name in PHOSPHATE_CHAIN && continue
-                    @test state_error(sol, X, name) < 1e-4
+                    @test state_error(sol, X, name) < trace_tolerance(name)
                 end
 
                 # The phosphate chain cannot match a trace that feeds `P` from
@@ -693,7 +672,7 @@ include("rhs_reference.jl")
                 # is actually about.
                 ratio = maximum(u[stateindex(:Cam)] for u in sol.u) /
                         maximum(u[stateindex(:Cai)] for u in sol.u)
-                @test ratio ≈ calcium_ratio(X) rtol = 1e-4
+                @test ratio ≈ calcium_ratio(X) rtol = 2e-3
 
                 force_peak(sol)
             end

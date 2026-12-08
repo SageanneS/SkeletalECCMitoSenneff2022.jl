@@ -175,15 +175,8 @@ Base.@kwdef struct ChannelRates{T}
     kL_m::T = 1000.0
     fallo::T = 0.2
 
-    # RyR release rate constant and its two ROS threshold crossings. The rate
-    # falls from i2 to i2_low above ROS_low, and again to i2_high above
-    # ROS_high (Eq. 4). Neither threshold is reached in the Figure 2
-    # window, where ROS stays below 0.3 uM.
+    # RyR release rate constant (Eq. 4)
     i2::T = 60.0
-    ROS_low::T = 100.0        # uM
-    i2_low::T = 3.0
-    ROS_high::T = 10000.0     # uM
-    i2_high::T = 0.75
 end
 
 """
@@ -245,13 +238,9 @@ end
 """
     Mitochondria
 
-Calcium exchange, Krebs cycle, OXPHOS and ROS parameters (Supplementary Material B).
+Calcium exchange, Krebs cycle and OXPHOS parameters (Supplementary Material B).
 
-`V_F1F0` is the maximal ATP synthase rate. The rate law it belongs to (Eq. 12)
-is inhibited by ATP but carries no ADP substrate term, which is what lets
-mitochondrial ADP go negative during the opening transient — see "Known model
-behavior" in the README. `adp_km` is inactive by default and enables a
-substrate limitation that removes the excursion.
+`V_F1F0` is the maximal ATP synthase rate (Eq. 12).
 """
 Base.@kwdef struct Mitochondria{T}
     # General
@@ -306,17 +295,6 @@ Base.@kwdef struct Mitochondria{T}
     mPTP_gain::T = 12 / 5     # conductance increase above the calcium threshold
     V_AT::T = 0.50915         # /ms
     k_ETC::T = 0.764          # µM/ms
-
-    # ROS
-    KROS::T = 81.5            # µM
-    Em::T = -337.0            # mV Treberg midpoint
-    EmN0::T = -320.0          # mV NAD redox potential
-    KmROS::T = -9.9           # µM
-    V_ROS::T = 0.0129         # µM/ms
-
-    # Off by default: ADP substrate limitation on F1F0. Set to a positive
-    # value to enable J_F1F0 *= ADPm/(adp_km + ADPm).
-    adp_km::T = 0.0
 end
 
 """
