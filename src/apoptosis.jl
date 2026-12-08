@@ -18,7 +18,10 @@ integrated. Rates are per millisecond, on the fiber's clock.
 Parameters of the autophagy–apoptosis cycle. `BCL2_mit` is the caspase
 threshold; the paper draws it per fiber from a normal distribution with mean
 0.1 and standard deviation 0.03. Myoplasmic calcium enters the BH3 and mTOR
-inputs divided by `Ca_scale` (µM).
+inputs divided by `Ca_scale` (µM), the peak calcium of a control fiber in the
+whole-muscle protocol, which puts the cycle's dimensionless calcium input on a
+0 to 1 scale. At the mean threshold caspase switches on at a constant calcium
+of 1.2 µM.
 """
 Base.@kwdef struct Apoptosis{T}
     # stress and autophagy
@@ -66,7 +69,7 @@ Base.@kwdef struct Apoptosis{T}
     w_BECN1PDAPK::T = 0.2
     k_casp::T = 2.5
     IP3RT::T = 1.0
-    Ca_scale::T = 3.8         # µM
+    Ca_scale::T = 4.7         # µM
 end
 
 const APOPTOSIS_STATE_NAMES = (

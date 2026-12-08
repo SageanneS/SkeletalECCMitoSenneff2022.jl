@@ -143,7 +143,7 @@ for (name, units) in pairs(conditions)
             on_end, alive_end, isempty(offs) ? "-" : string(round(Int, median(offs))))
 end
 switch = let a = Apoptosis()
-    cs = 0.80:0.01:1.20
+    cs = 0.80:0.01:1.50
     cs[findfirst(c -> apoptosis_steady_state(a, c)[9] > 0.5, cs)]
 end
 @printf("caspase switches on at a constant calcium of %.2f µM for the mean threshold of 0.1\n", switch)
