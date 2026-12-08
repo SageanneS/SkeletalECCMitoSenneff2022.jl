@@ -9,6 +9,11 @@
 # starting at 2000 µM and no attached crossbridges. Runs last 2.3 s, so the
 # train is followed by 300 ms of rest, and are integrated in 25 ms chunks, so
 # a unit that leaves the model's domain keeps its history up to that point.
+# A unit leaves the domain when its terminal matrix NADH reaches the pyridine
+# pool, beyond which NAD+ is negative, or when a chunk fails to integrate at
+# both tolerances. The second, tighter attempt separates the two: a trial step
+# at a stimulus edge can put terminal calcium a hair below zero inside the
+# calcium reversal potential, which a smaller step does not.
 #
 # Fiber loss follows the published procedure: the steady-state myoplasmic
 # calcium of each unit — its between-stimulus minimum over the last stimulus
@@ -28,7 +33,7 @@ const TEND = 2300.0
 const TRAIN = 2000.0                     # the train ends here; the rest is unstimulated
 const CHUNK = 25.0
 const SHOWN = 1000.0                     # the window Figure 8 plots
-const LEVELS = (ETC = 0.1, F1F0 = 0.25, ANT = 0.1)   # F1F0 cannot go lower: see README
+const LEVELS = (ETC = 0.1, F1F0 = 0.25, ANT = 0.25)  # F1F0 and ANT cannot go lower: see README
 const TARGETS = (ETC = :k_ETC, F1F0 = :V_F1F0, ANT = :V_ANT)
 
 diameter(i) = motor_unit_ramp(i, 24.8, 40.6; n = N_UNITS)          # µm
@@ -51,10 +56,19 @@ function run_unit(i, mito)
     t = Float64[]; A2 = Float64[]; CASP = Float64[]; Cai = Float64[]
     t0, tfail = 0.0, Inf
     while t0 < TEND
-        sol = try
-            solve(ODEProblem(rhs!, x, (t0, t0 + CHUNK), model), FBDF(); reltol = 1e-8, abstol = 1e-8,
+        attempt(tol) = try
+            solve(ODEProblem(rhs!, x, (t0, t0 + CHUNK), model), FBDF(); reltol = tol, abstol = tol,
                   tstops = edge_times(stimulus, (t0, t0 + CHUNK)), saveat = t0:1.0:t0 + CHUNK)
         catch
+            nothing
+        end
+        sol = attempt(1e-8)
+        sol === nothing && (sol = attempt(1e-10))
+        if sol === nothing
+            tfail = t0
+            break
+        end
+        if any(u -> u[stateindex(:NADHm_t)] >= mito.NADm_tot, sol.u)
             tfail = t0
             break
         end

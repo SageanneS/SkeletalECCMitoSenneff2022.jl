@@ -9,7 +9,7 @@ mitochondrial calcium handling and calcium-activated OXPHOS from:
   Muscle. Bulletin of Mathematical Biology 84:123.
   https://doi.org/10.1007/s11538-022-01079-3
 
-`FiberModel` holds a fiber's parameters and `rhs!` evaluates all 66
+`FiberModel` holds a fiber's parameters and `rhs!` evaluates all 64
 derivatives, in the argument order `ODEProblem` expects.
 
 Equation numbers in the docstrings are those of the paper. The ionic currents
@@ -28,7 +28,7 @@ export Anatomy, Conductances, ChannelRates, Contraction, Mitochondria,
        STATE_NAMES, NSTATES, stateindex, initial_state,
        Stimulus, twitch, period, pulse_times, edge_times,
        J_ETC, J_F1F0, J_ANT, J_Hleak, dADPm_dt,
-       NADm, J_MCU, J_NCX, J_mPTP, J_PDH, J_AGC, E_NAD, J_ROS,
+       NADm, J_MCU, J_NCX, J_mPTP, J_PDH, J_AGC,
        J_RyR, J_SERCA, J_HYD, T0,
        Membrane, sarcolemma, tubule,
        alpha_n, beta_n, hk_inf, tau_hk, alpha_m, beta_m, alpha_h, beta_h,

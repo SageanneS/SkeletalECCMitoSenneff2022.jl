@@ -8,7 +8,7 @@ the pro-apoptotic protein `BH3`; once it exceeds the fiber's mitochondrial
 BCL2 level, caspase `CASP` switches on and degrades the autophagy scaffold
 `BECN1T`. Caspase at 1 is apoptosis, at 0 autophagy.
 
-Eleven states, appended after the fiber's 66 when a `FiberWithApoptosis` is
+Eleven states, appended after the fiber's 64 when a `FiberWithApoptosis` is
 integrated. Rates are per millisecond, on the fiber's clock.
 """
 
@@ -127,7 +127,7 @@ end
 """
     FiberWithApoptosis(fiber::FiberModel, apoptosis::Apoptosis)
 
-One fiber carrying the apoptosis cycle: 77 states, the fiber's 66 followed by
+One fiber carrying the apoptosis cycle: 75 states, the fiber's 64 followed by
 `APOPTOSIS_STATE_NAMES`. Integrate it with `rhs!` and `initial_state` exactly
 as a `FiberModel`.
 """

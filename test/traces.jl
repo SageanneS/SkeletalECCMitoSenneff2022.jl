@@ -16,11 +16,14 @@ Three kinds:
     resolution. These are ~380 MB each, so they are not committed; point
     `SKELETALECCMITO_TRACE_DIR` at them to enable the Figure 2 tests.
 
-The first and third carry 67 columns against the model's 66 states: a terminal
-phosphate pool `P_t` sits at column 47, between `A2` and `P`. The model keeps
-phosphate as a single myoplasmic pool, so those trace columns agree with state
-indices up to `A2` and are shifted by one from `P` onwards. `colindex` handles
-that by the trace's width; do not hand-write offsets.
+Every trajectory carries columns the model has no state for. All three have a
+terminal and a bulk reactive-oxygen column, `ROS_t` and `ROS`, between `Psi`
+and `Cao_t`; nothing in the model reads them, so they are skipped. The first
+and third also have a terminal phosphate pool `P_t` at column 47, between `A2`
+and `P`, where the model keeps phosphate as a single myoplasmic pool. That
+makes 66 columns in the single-pool trajectory and 67 in the others, against
+the model's 64 states. `colindex` maps a state to its column by the trace's
+width; do not hand-write offsets.
 """
 
 using MAT
@@ -31,18 +34,27 @@ using OrdinaryDiffEqBDF: FBDF
 # Trace layout
 # --------------------------------------------------------------------------
 
-"""Column order of the reference trajectories, including the extra `P_t`."""
+"""Column order of the single-pool trajectory: the model's states plus `ROS_t`, `ROS`."""
+const ONE_POOL_TRACE_NAMES = (
+    STATE_NAMES[1:stateindex(:Psi)]...,
+    :ROS_t, :ROS,
+    STATE_NAMES[stateindex(:Cao_t):end]...,
+)
+
+const ONE_POOL_TRACE_NSTATES = length(ONE_POOL_TRACE_NAMES)
+
+"""Column order of the other trajectories, which also carry `P_t`."""
 const TRACE_STATE_NAMES = (
-    STATE_NAMES[1:stateindex(:A2)]...,
+    ONE_POOL_TRACE_NAMES[1:stateindex(:A2)]...,
     :P_t,
-    STATE_NAMES[stateindex(:P):end]...,
+    ONE_POOL_TRACE_NAMES[stateindex(:P):end]...,
 )
 
 const TRACE_NSTATES = length(TRACE_STATE_NAMES)
 
-"""Column of `name` in a reference trajectory."""
-function traceindex(name::Symbol)
-    i = findfirst(==(name), TRACE_STATE_NAMES)
+"""Column of `name` in a trajectory laid out as `names`."""
+function traceindex(name::Symbol, names = TRACE_STATE_NAMES)
+    i = findfirst(==(name), names)
     i === nothing && error("$name is not a column of the reference trajectories")
     return i
 end
@@ -58,6 +70,17 @@ trajectories give the myoplasmic phosphate equation an extra exchange term,
 """
 const PHOSPHATE_CHAIN = (:P, :PSR, :PCSR)
 
+"""
+    trace_tolerance(name)
+
+How closely state `name` is held to a reference trajectory, as a fraction of
+its range. The trajectories let terminal matrix ADP pass below zero during the
+first 5 ms, to −412 µM; the model holds it at zero. So terminal `ADPm_t` and
+`ATPm_t` differ by up to 5% of the adenine pool over that window, and the
+states coupled to them by up to 0.4%.
+"""
+trace_tolerance(name::Symbol) = name in (:ADPm_t, :ATPm_t) ? 0.06 : 5e-3
+
 function check_width(path, X, width = TRACE_NSTATES)
     size(X, 2) == width ||
         error("$path has $(size(X, 2)) columns, expected $width")
@@ -66,7 +89,7 @@ end
 
 """Column of model state `name` in `X`, whichever of the two layouts it has."""
 colindex(X, name::Symbol) =
-    size(X, 2) == NSTATES ? stateindex(name) : traceindex(name)
+    traceindex(name, size(X, 2) == ONE_POOL_TRACE_NSTATES ? ONE_POOL_TRACE_NAMES : TRACE_STATE_NAMES)
 
 # --------------------------------------------------------------------------
 # The committed 20 ms single-pool reference
@@ -77,12 +100,12 @@ const REFERENCE_20MS_ONE_POOL = joinpath(@__DIR__, "data", "reference_20ms_one_p
 """
     load_one_pool_reference() -> (X, dt)
 
-The committed single-pool trajectory: rows are samples, columns are the 66
-states in `STATE_NAMES` order.
+The committed single-pool trajectory: rows are samples, columns are in
+`ONE_POOL_TRACE_NAMES` order.
 """
 function load_one_pool_reference()
     d = matread(REFERENCE_20MS_ONE_POOL)
-    return check_width(REFERENCE_20MS_ONE_POOL, d["X"], NSTATES), d["dt"]
+    return check_width(REFERENCE_20MS_ONE_POOL, d["X"], ONE_POOL_TRACE_NSTATES), d["dt"]
 end
 
 """
@@ -161,7 +184,7 @@ load_figure2(tag::AbstractString) =
 column(X, name::Symbol) = view(X, :, colindex(X, name))
 
 """The first sample of a trajectory, restricted to the model's states."""
-first_sample(X) = [X[1, traceindex(name)] for name in STATE_NAMES]
+first_sample(X) = [X[1, colindex(X, name)] for name in STATE_NAMES]
 
 """
     integrate_like(X, stimulus, dt)

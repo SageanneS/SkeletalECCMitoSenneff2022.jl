@@ -1,7 +1,7 @@
 """
 State vector layout.
 
-66 states. The fiber has two membranes and, inside the tubular system, a
+64 states. The fiber has two membranes and, inside the tubular system, a
 half-sarcomere split into sarcoplasmic reticulum, myoplasm and mitochondria.
 Each of those three is divided again into a terminal and a bulk space
 (Senneff & Lowery 2022, §2.1). Phosphate is the one myoplasmic species that is
@@ -45,7 +45,7 @@ const STATE_NAMES = (
     :P, :PSR, :PCSR,
     # Mitochondria
     :Cam_t, :Cam, :NADHm_t, :NADHm, :ADPm_t, :ADPm, :ATPm_t, :ATPm,
-    :Psi_t, :Psi, :ROS_t, :ROS,
+    :Psi_t, :Psi,
     # Extracellular and tubular ions
     :Cao_t, :Ko_t, :Ki_t, :Ko, :Ki,
 )
@@ -79,8 +79,8 @@ Senneff & Lowery (2022).
 Two states do not start at their own steady state. `f_Ca` starts at
 `1/(1 + a_fCa/K_fCa)` rather than at `f_Ca_inf(Cai_t)`. And `ADPm` starts at
 36.4 µM against `ATPm` at 9963.6 µM, far from the balance the mitochondrial
-equations settle to, which is what drives the opening transient described under
-"Known model behavior" in the README.
+equations settle to: the terminal matrix runs out of ADP within 0.1 ms and
+stays there for the first few milliseconds.
 """
 function initial_state(p::FiberParameters{T}; Vrp::Real = -78.1) where {T}
     r = p.rates
@@ -122,7 +122,6 @@ function initial_state(p::FiberParameters{T}; Vrp::Real = -78.1) where {T}
         36.4, 36.4,                      # ADPm_t, ADPm
         9963.6, 9963.6,                  # ATPm_t, ATPm
         190.0, 190.0,                    # Psi_t, Psi
-        0.055, 0.055,                    # ROS_t, ROS
         1300.0,                          # Cao_t
         4.0, 154.5, 4.0, 154.5,          # Ko_t, Ki_t, Ko, Ki
     ]
