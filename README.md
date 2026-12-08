@@ -59,24 +59,33 @@ The package has no runtime dependencies. `rhs!` takes the argument order `ODEPro
 | 8b: whole-muscle force | **Not reproduced** | Force rises 3–6% under inhibition | Force falls |
 | 8c: fiber loss | **Not reproduced** | 74% (ETC), 80% (F₁F₀), 18% (ANT) of fibers lost | 19%, 24%, 25% |
 
+## F₁F₀ and ANT inhibition is valid down to 25% of control
+
+Below 25%, matrix ADP or NAD⁺ would have to be negative, so those levels are outside the model's range. ETC is valid down to 5%.
+
+| Quantity | Limit | Where it binds | In the code |
+|---|---|---|---|
+| Matrix ADP ≥ 0 | Once matrix ADP is exhausted, the synthase runs no faster than the translocator delivers ADP | ANT at 10% and below: the matrix has no ADP for the whole train | [`J_F1F0`](src/fluxes.jl#L31-L34) |
+| NAD⁺ ≥ 0 | Terminal matrix NADH may not exceed the 2970 µM pyridine pool | F₁F₀ and ANT below 25% during the train; ETC at 5% or F₁F₀ at 25% within 80 ms of the last stimulus | [`figures/dysfunction.jl`](figures/dysfunction.jl#L93), [`figures/wholemuscle.jl`](figures/wholemuscle.jl#L71) |
+
+The paper sweeps all three to 5%. Its F₁F₀ and ANT points below 25% are not shown here for that reason.
+
 ## Open issues
 
 | # | Issue | Evidence |
 |---|---|---|
 | 1 | **40 Hz force is 33% of the 125 Hz peak, not ~40%** | Figure 2 table |
-| 2 | **F₁F₀ and ANT cannot be inhibited below 25% of control** | Below that, terminal matrix NADH exceeds the 2970 µM pyridine pool during the train, so NAD⁺ is negative. ETC reaches 5%. The paper sweeps all three to 5% |
-| 3 | **Rest after the train does the same at the lowest levels** | With ETC at 5% or F₁F₀ at 25%, terminal NADH passes the pool within 80 ms of the last stimulus |
-| 4 | **SERCA does not respond to inhibition** | Myoplasmic ATP stays far above the pump's 16 µM half-saturation (lowest at 1 s: 0.92 mM, ETC at 5%) |
-| 5 | **Force rises under inhibition instead of falling** | Inhibition raises myoplasmic Ca²⁺ (Figure 6), and the crossbridge cycle has no ATP dependence to offset it |
-| 6 | **Fiber loss is far above the paper's for ETC and F₁F₀** | End-of-train Ca²⁺ sits at or above the 0.97 µM at which caspase switches on |
-| 7 | **Caspase read from the coupled run never stays on** | On in every unit during the train, in control too, and off within 15 ms of its end |
-| 8 | **The paper does not state several protocol values** | Stimulus amplitude, fiber radius and window for Figure 2; inhibition levels, the Ca²⁺ level read and the time it is read for Figure 8 |
-| 9 | **Myoplasmic ATP and ADP do not exchange one for one** | Eq. 16 scales the translocator flux by a mitochondria-to-myoplasm volume ratio that the ATP equation does not |
-| 10 | **`dKo/dt` evaluates the sarcolemmal Na⁺/K⁺ pump at the tubular potential** | Every other use takes the sarcolemmal potential |
-| 11 | **The matrix adenine pool inverts** | Terminal matrix ADP ends at 7595–9936 µM of the 10 000 µM pool across the Figure 2 conditions |
-| 12 | **The crossbridge states do not start at rest** | `A1` and `A2` begin at 0.23 and relax to 0.02, so twitch force goes below zero after 45 ms |
-| 13 | **The chloride gate's half-activation equals its slope** | Both 150 mV; `ChannelRates(V_Cl = 70.0)` separates them and cuts the resting chloride current from 14.9 to 9.3 µA/cm² |
-| 14 | **Tubular calcium has no decay term** | Only the calcium current moves `Cao_t` |
+| 2 | **SERCA does not respond to inhibition** | Myoplasmic ATP stays far above the pump's 16 µM half-saturation (lowest at 1 s: 0.92 mM, ETC at 5%) |
+| 3 | **Force rises under inhibition instead of falling** | Inhibition raises myoplasmic Ca²⁺ (Figure 6), and the crossbridge cycle has no ATP dependence to offset it |
+| 4 | **Fiber loss is far above the paper's for ETC and F₁F₀** | End-of-train Ca²⁺ sits at or above the 0.97 µM at which caspase switches on |
+| 5 | **Caspase read from the coupled run never stays on** | On in every unit during the train, in control too, and off within 15 ms of its end |
+| 6 | **The paper does not state several protocol values** | Stimulus amplitude, fiber radius and window for Figure 2; inhibition levels, the Ca²⁺ level read and the time it is read for Figure 8 |
+| 7 | **Myoplasmic ATP and ADP do not exchange one for one** | Eq. 16 scales the translocator flux by a mitochondria-to-myoplasm volume ratio that the ATP equation does not |
+| 8 | **`dKo/dt` evaluates the sarcolemmal Na⁺/K⁺ pump at the tubular potential** | Every other use takes the sarcolemmal potential |
+| 9 | **The matrix adenine pool inverts** | Terminal matrix ADP ends at 7595–9936 µM of the 10 000 µM pool across the Figure 2 conditions |
+| 10 | **The crossbridge states do not start at rest** | `A1` and `A2` begin at 0.23 and relax to 0.02, so twitch force goes below zero after 45 ms |
+| 11 | **The chloride gate's half-activation equals its slope** | Both 150 mV; `ChannelRates(V_Cl = 70.0)` separates them and cuts the resting chloride current from 14.9 to 9.3 µA/cm² |
+| 12 | **Tubular calcium has no decay term** | Only the calcium current moves `Cao_t` |
 
 ## Figure 2: stimulus frequency
 
