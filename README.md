@@ -59,17 +59,6 @@ The package has no runtime dependencies. `rhs!` takes the argument order `ODEPro
 | 8b: whole-muscle force | **Not reproduced** | Force rises 3–6% under inhibition | Force falls |
 | 8c: fiber loss | **Not reproduced** | 74% (ETC), 80% (F₁F₀), 18% (ANT) of fibers lost | 19%, 24%, 25% |
 
-## F₁F₀ and ANT inhibition is valid down to 25% of control
-
-Below 25%, matrix ADP or NAD⁺ would have to be negative, so those levels are outside the model's range. ETC is valid down to 5%.
-
-| Quantity | Limit | Where it binds | In the code |
-|---|---|---|---|
-| Matrix ADP ≥ 0 | Once matrix ADP is exhausted, the synthase runs no faster than the translocator delivers ADP | ANT at 10% and below: the matrix has no ADP for the whole train | [`J_F1F0`](src/fluxes.jl#L31-L34) |
-| NAD⁺ ≥ 0 | Terminal matrix NADH may not exceed the 2970 µM pyridine pool | F₁F₀ and ANT below 25% during the train; ETC at 5% or F₁F₀ at 25% within 80 ms of the last stimulus | [`figures/dysfunction.jl`](figures/dysfunction.jl#L93), [`figures/wholemuscle.jl`](figures/wholemuscle.jl#L71) |
-
-The paper sweeps all three to 5%. Its F₁F₀ and ANT points below 25% are not shown here for that reason.
-
 ## Open issues
 
 | # | Issue | Evidence |
