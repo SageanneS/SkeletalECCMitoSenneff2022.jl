@@ -22,7 +22,7 @@ inputs divided by `Ca_scale` (µM). Tavassoly et al. 2015 give cytoplasmic
 calcium in arbitrary units, 0.40 at rest and at most 2; `Ca_scale` converts µM
 to those units so that the peak calcium of a control fiber in the whole-muscle
 protocol is 1. At the mean threshold caspase switches on at a constant calcium
-of 1.2 µM.
+of 1.15 µM.
 """
 Base.@kwdef struct Apoptosis{T}
     # stress and autophagy
@@ -70,7 +70,7 @@ Base.@kwdef struct Apoptosis{T}
     w_BECN1PDAPK::T = 0.2
     k_casp::T = 2.5
     IP3RT::T = 1.0
-    Ca_scale::T = 4.7         # µM
+    Ca_scale::T = 4.5         # µM
 end
 
 const APOPTOSIS_STATE_NAMES = (

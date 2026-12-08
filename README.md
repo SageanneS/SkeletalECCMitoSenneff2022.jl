@@ -57,7 +57,7 @@ The package has no runtime dependencies. `rhs!` takes the argument order `ODEPro
 | 7: SERCA and release | **Not reproduced** | SERCA within 3% of control under every inhibition | SERCA falls, most under ANT inhibition |
 | 8a: motor-unit force | Reproduced | — | — |
 | 8b: whole-muscle force | **Not reproduced** | Force rises 3–6% under inhibition | Force falls |
-| 8c: fiber loss | Reproduced for ETC and F₁F₀; ANT **not reproduced** | 22% (ETC), 23% (F₁F₀), 7% (ANT) of fibers lost | 19%, 24%, 25% |
+| 8c: fiber loss | Reproduced for ETC and F₁F₀; ANT **not reproduced** | 18% (ETC), 24% (F₁F₀), 2% (ANT) of fibers lost, mean over 1000 sets of thresholds | 19%, 24%, 25% |
 
 ## Open issues
 
@@ -66,7 +66,7 @@ The package has no runtime dependencies. `rhs!` takes the argument order `ODEPro
 | 1 | **40 Hz force is 33% of the 125 Hz peak, not ~40%** | Figure 2 table |
 | 2 | **SERCA does not respond to inhibition** | Myoplasmic ATP stays far above the pump's 16 µM half-saturation (lowest at 1 s: 0.92 mM, ETC at 5%) |
 | 3 | **Force rises under inhibition instead of falling** | Inhibition raises myoplasmic Ca²⁺ (Figure 6), and the crossbridge cycle has no ATP dependence to offset it |
-| 4 | **Fiber loss under ANT inhibition is 7%, not 25%** | End-of-train Ca²⁺ under ANT inhibition (0.66–0.78 µM) is below that under ETC and F₁F₀ inhibition (0.98–1.06 µM), so no caspase threshold puts ANT loss above theirs |
+| 4 | **Fiber loss under ANT inhibition is 2%, not 25%** | End-of-train Ca²⁺ under ANT inhibition (0.66–0.78 µM) is below that under ETC and F₁F₀ inhibition (0.98–1.06 µM), so no caspase threshold puts ANT loss above theirs |
 | 5 | **Caspase read from the coupled run never stays on** | On in every unit during the train, in control too, and off within 15 ms of its end |
 | 6 | **The paper does not state several protocol values** | Stimulus amplitude, fiber radius and window for Figure 2; inhibition levels, the Ca²⁺ level read and the time it is read for Figure 8 |
 | 7 | **Myoplasmic ATP and ADP do not exchange one for one** | Eq. 16 scales the translocator flux by a mitochondria-to-myoplasm volume ratio that the ATP equation does not |
@@ -150,23 +150,25 @@ julia --project=figures figures/dysfunction.jl
 - **Muscle:** 100 motor units, one fiber each (Eq. 17); diameter 24.8–40.6 µm and innervation 21–841 fibers along the ramp of Eq. 18.
 - **Protocol:** unit `i` driven at 40 Hz by 150 + 2.5(i − 1) nA from 25 ms to 2 s, then 300 ms of rest; SR calcium starting at 2000 µM.
 - **Inhibition levels:** ETC 10%, F₁F₀ 25%, ANT 25% of control.
-- **Loss test:** each unit's between-stimulus calcium over the last period of the train is held constant as input to the apoptosis cycle (`apoptosis_steady_state`); the unit is lost if caspase settles at 1. Thresholds `BCL2_mit` are drawn once from N(0.1, 0.03) with a fixed seed.
-- **Calcium scale:** calcium enters the apoptosis cycle divided by `Ca_scale` = 4.7 µM, the peak calcium of a control unit in this protocol (4.5–4.8 µM). The paper does not state this value.
+- **Loss test:** each unit's between-stimulus calcium over the last period of the train is held constant as input to the apoptosis cycle (`apoptosis_steady_state`); the unit is lost if caspase settles at 1 against its threshold `BCL2_mit`.
+- **Fiber loss and the force without lost units are averages over 1000 muscles, not one.** Each muscle is a set of 100 thresholds drawn from N(0.1, 0.03), one per unit and the same in every condition. A single set moves fiber loss by 7–8 percentage points (1 SD), so one set alone does not fix the result.
+- **Calcium scale:** calcium enters the apoptosis cycle divided by `Ca_scale` = 4.5 µM, the peak calcium of a control unit in this protocol (4.5–4.8 µM). The paper does not state this value.
 
 ![Figure 8a: force of four motor units of increasing size](figures/figure8a.png)
 
-Panels b and c are `figures/figure8.png`. Panel b is not reproduced; panel c is reproduced except under ANT inhibition.
+Panels b and c are `figures/figure8.png`. Panel b is not reproduced; panel c is reproduced except under ANT inhibition. Fiber loss is the mean ± SD over the 1000 sets of thresholds.
 
-| Condition | End-of-train Ca²⁺ (µM) | Fibers lost, read at 1.0 s | at 1.5 s | at end of train | Paper | Peak whole-muscle force (% of control) |
-|---|---|---|---|---|---|---|
-| control | 0.38–0.58 | 40% | 16% | 0% | 0% | 100 |
-| ETC 10% | 0.98–1.03 | 65% | 38% | 22% | 19% | 105.6 |
-| F₁F₀ 25% | 1.00–1.06 | 58% | 39% | 23% | 24% | 103.3 |
-| ANT 25% | 0.66–0.78 | 65% | 23% | 7% | 25% | 103.1 |
+| Condition | End-of-train Ca²⁺ (µM) | Fibers lost, read at 1.0 s | at 1.5 s | at end of train | 5th–95th percentile of sets | Paper | Peak whole-muscle force (% of control) | Force at 1 s without lost units (% of control peak) |
+|---|---|---|---|---|---|---|---|---|
+| control | 0.38–0.58 | 51 ± 9% | 5 ± 5% | 0.4 ± 1.2% | 0–2% | 0% | 100 | 88 (87–89) |
+| ETC 10% | 0.98–1.03 | 70 ± 9% | 46 ± 9% | 18 ± 7% | 7–31% | 19% | 105.6 | 82 (70–93) |
+| F₁F₀ 25% | 1.00–1.06 | 68 ± 9% | 48 ± 9% | 24 ± 8% | 11–38% | 24% | 103.3 | 75 (61–87) |
+| ANT 25% | 0.66–0.78 | 70 ± 9% | 23 ± 8% | 1.8 ± 2.6% | 0–8% | 25% | 103.1 | 96 (90–98) |
 
-- Caspase switches on at a constant calcium of 1.20 µM for the mean threshold.
+- Caspase switches on at a constant calcium of 1.15 µM for the mean threshold.
 - Under F₁F₀ inhibition every unit's terminal NADH passes the pyridine pool within 50 ms of the train's end, so those units are judged at the end of the train and have no rest period.
-- The 7% lost under ANT inhibition is one large motor unit with a low drawn threshold.
+- Force without lost units is its mean over the last stimulus period shown, with the 5th–95th percentile of sets in parentheses.
+- Control loses a fiber in a minority of sets: a unit that draws a threshold far below the mean is lost at control calcium.
 
 ```
 julia -t auto --project=figures figures/wholemuscle.jl

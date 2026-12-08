@@ -585,7 +585,7 @@ include("rhs_reference.jl")
         @test (@allocated rhs!(dx, x0, coupled, 0.0)) == 0
 
         # at constant calcium the cycle settles; caspase is off below about
-        # 1.2 µM and on above it, and BH3 rises monotonically with calcium
+        # 1.15 µM and on above it, and BH3 rises monotonically with calcium
         ss = [apoptosis_steady_state(a, c; tend = 3000.0) for c in (0.5, 1.1, 1.3, 1.5)]
         @test ss[1][9] ≈ 0 atol = 1e-6
         @test ss[2][9] ≈ 0 atol = 1e-6
