@@ -19,13 +19,14 @@
 # calcium of each unit — its between-stimulus minimum over the last stimulus
 # period it reached — is held constant as the input to the apoptosis cycle,
 # and the unit is lost if caspase settles at 1 against the unit's threshold
-# BCL2_mit, drawn once from N(0.1, 0.03) with a fixed seed and reused across
-# conditions.
+# BCL2_mit. Thresholds are drawn from N(0.1, 0.03), one per unit, and each set
+# of 100 is reused across conditions. Fiber loss and the force without lost
+# units are the mean over 1000 such sets, with the spread between sets.
 
 include(joinpath(@__DIR__, "make.jl"))   # state, axis helpers, colors
 
 using Random: MersenneTwister, randn
-using Statistics: mean, median
+using Statistics: mean, median, quantile, std
 using Printf
 
 const N_UNITS = 100
@@ -40,7 +41,8 @@ diameter(i) = motor_unit_ramp(i, 24.8, 40.6; n = N_UNITS)          # µm
 innervation(i) = motor_unit_ramp(i, 21.0, 841.0; n = N_UNITS)      # fibers per unit
 amplitude(i) = 150.0 + 2.5 * (i - 1)                               # nA
 
-const BCL2 = 0.1 .+ 0.03 .* randn(MersenneTwister(2022), N_UNITS)
+const N_DRAWS = 1000
+const BCL2 = 0.1 .+ 0.03 .* randn(MersenneTwister(2022), N_UNITS, N_DRAWS)   # one column per set of thresholds
 
 inhibited(target::Symbol, fraction) =
     Mitochondria(; (target => fraction * getfield(Mitochondria(), target),)...)
@@ -48,7 +50,7 @@ inhibited(target::Symbol, fraction) =
 function run_unit(i, mito)
     p = FiberParameters(anatomy = Anatomy{Float64}(r = diameter(i) / 2 * 1e-4), mitochondria = mito)
     stimulus = Stimulus(frequency = 40.0, amplitude = amplitude(i), start = 25.0, stop = TRAIN)
-    model = FiberWithApoptosis(FiberModel(p, stimulus), Apoptosis(BCL2_mit = BCL2[i]))
+    model = FiberWithApoptosis(FiberModel(p, stimulus), Apoptosis())
     x = initial_state(model)
     x[stateindex(:CaSR_t)] = 2000.0
     x[stateindex(:CaSR)] = 2000.0
@@ -118,18 +120,44 @@ function steady_calcium(u, τ)
     return minimum(u.Cai[k - round(Int, CHUNK) + 1:k + 1])
 end
 
-"""Lost: caspase settles at 1 when the unit's steady-state calcium is held constant."""
-function lost(i, u, τ)
+"""
+The highest threshold at which a unit is lost: BH3 after the unit's
+steady-state calcium has been held constant with caspase off. Caspase settles
+at 1 for every threshold below it. `-Inf` if the unit has no steady state.
+"""
+function critical_threshold(u, τ)
     c = steady_calcium(u, τ)
-    c === nothing && return false
-    return apoptosis_steady_state(Apoptosis(BCL2_mit = BCL2[i]), c)[9] > 0.5
+    c === nothing && return -Inf
+    return apoptosis_steady_state(Apoptosis(BCL2_mit = Inf), c)[8]
 end
 
 const EVAL = TRAIN                        # the last full stimulus period of the train
-fibers_total = sum(innervation, 1:N_UNITS)
-fibers_lost(units, τ) = 100 * sum(innervation, [i for i in 1:N_UNITS if lost(i, units[i], τ)]; init = 0.0) / fibers_total
+const READ = (1000.0, 1500.0, EVAL)
+critical = Dict((name, τ) => begin
+        b = Vector{Float64}(undef, N_UNITS)
+        Threads.@threads for i in 1:N_UNITS
+            b[i] = critical_threshold(units[i], τ)
+        end
+        b
+    end for (name, units) in pairs(conditions), τ in READ)
 
-println("\ncondition | units stopping early | steady-state Ca at end of train (µM) | fibers lost at 1.0 / 1.5 / 2.0 s | caspase on at end of run (coupled)")
+# the shortcut agrees with the published test, unit by unit, on the first set of thresholds
+for (name, units) in pairs(conditions)
+    direct = Vector{Bool}(undef, N_UNITS)
+    Threads.@threads for i in 1:N_UNITS
+        c = steady_calcium(units[i], EVAL)
+        direct[i] = c !== nothing && apoptosis_steady_state(Apoptosis(BCL2_mit = BCL2[i, 1]), c)[9] > 0.5
+    end
+    @assert direct == (critical[(name, EVAL)] .> BCL2[:, 1])
+end
+
+"""Units lost at `τ`, as a units × sets matrix."""
+lost(name, τ) = critical[(name, τ)] .> BCL2
+fibers_total = sum(innervation, 1:N_UNITS)
+"""Percent of fibers lost at `τ`, one value per set of thresholds."""
+fibers_lost(name, τ) = vec(100 .* (innervation.(1:N_UNITS)' * lost(name, τ)) ./ fibers_total)
+
+println("\ncondition | units stopping early | steady-state Ca at end of train (µM) | fibers lost at 1.0 / 1.5 / 2.0 s, mean ± SD over sets (5th–95th percentile at 2.0 s) | caspase on at end of run (coupled)")
 for (name, units) in pairs(conditions)
     fails = [u.tfail for u in units]
     ca = filter(!isnothing, [steady_calcium(u, EVAL) for u in units])
@@ -137,13 +165,14 @@ for (name, units) in pairs(conditions)
     on_end = count(u -> caspase_on(u, TEND - 1), units)
     offs = [findfirst(<(0.5), u.CASP[round(Int, TRAIN) + 1:end]) for u in units if alive_through(u, TRAIN + 50)]
     offs = [o - 1.0 for o in offs if o !== nothing]
-    @printf("%-8s %3d stop early (earliest %s ms) | Ca min %.2f median %.2f max %.2f | lost %5.1f / %5.1f / %5.1f %% | on %d of %d; off %s ms after the train (median)\n",
+    @printf("%-8s %3d stop early (earliest %s ms) | Ca min %.2f median %.2f max %.2f | lost %4.1f ± %.1f / %4.1f ± %.1f / %4.1f ± %.1f %% (%.0f–%.0f) | on %d of %d; off %s ms after the train (median)\n",
             name, count(isfinite, fails), count(isfinite, fails) == 0 ? "-" : string(round(Int, minimum(fails))),
-            minimum(ca), median(ca), maximum(ca), fibers_lost(units, 1000.0), fibers_lost(units, 1500.0), fibers_lost(units, EVAL),
+            minimum(ca), median(ca), maximum(ca), (f(fibers_lost(name, τ)) for τ in READ for f in (mean, std))...,
+            quantile(fibers_lost(name, EVAL), 0.05), quantile(fibers_lost(name, EVAL), 0.95),
             on_end, alive_end, isempty(offs) ? "-" : string(round(Int, median(offs))))
 end
 switch = let a = Apoptosis()
-    cs = 0.80:0.01:1.20
+    cs = 0.80:0.01:1.50
     cs[findfirst(c -> apoptosis_steady_state(a, c)[9] > 0.5, cs)]
 end
 @printf("caspase switches on at a constant calcium of %.2f µM for the mean threshold of 0.1\n", switch)
@@ -179,15 +208,26 @@ let fig = Figure(size = (1500, 430), fontsize = FONT)
     axislegend(ax; position = :rb, framevisible = false, labelsize = LEGEND)
     panel_letter!(fig[1, 2], "b")
 
-    # force without the units lost to apoptosis, judged at the end of the run
+    # force without the units lost to apoptosis, judged at the end of the train:
+    # the mean over the sets of thresholds, and the spread of its last stimulus period
     ax = Axis(fig[1, 3]; xlabel = "Time (ms)", ylabel = "Force without lost units (% of control peak)",
-              limits = (0, SHOWN, 0, 110))
-    for (name, units) in pairs(conditions)
-        kept = [i for i in in_window if !lost(i, units[i], EVAL)]
-        adjusted = sum(units[i].A2[1:length(tw)] .* innervation(i) for i in kept; init = zeros(length(tw)))
-        lines!(ax, tw, 100 .* adjusted ./ control_max; STYLE[name]...,
-               label = @sprintf("%s, %.0f %% of fibers lost", name === :control ? "control" : String(name), fibers_lost(units, EVAL)))
+              limits = (0, SHOWN + 90, 0, 110), xticks = 0:500:SHOWN)
+    for (k, (name, units)) in enumerate(pairs(conditions))
+        unit_force = zeros(length(tw), N_UNITS)
+        for i in in_window
+            unit_force[:, i] = units[i].A2[1:length(tw)] .* innervation(i)
+        end
+        adjusted = 100 .* unit_force * .!lost(name, EVAL) ./ control_max      # time × sets
+        loss = fibers_lost(name, EVAL)
+        lines!(ax, tw, vec(mean(adjusted; dims = 2)); STYLE[name]...,
+               label = @sprintf("%s, %.0f ± %.0f %% of fibers lost", name === :control ? "control" : String(name), mean(loss), std(loss)))
+        final = vec(mean(adjusted[end - round(Int, CHUNK) + 1:end, :]; dims = 1))
+        rangebars!(ax, [SHOWN + 15 * k], [quantile(final, 0.05)], [quantile(final, 0.95)];
+                   color = STYLE[name].color, whiskerwidth = 8, linewidth = 2)
+        @printf("%-8s force without lost units over the last period shown: mean %.1f, 5th–95th percentile %.1f–%.1f %% of control peak\n",
+                name, mean(final), quantile(final, 0.05), quantile(final, 0.95))
     end
+    text!(ax, 25, 107; text = "lines: mean of $(N_DRAWS) threshold sets\nbars: 5th–95th percentile", align = (:left, :top), fontsize = LEGEND)
     axislegend(ax; position = :rb, framevisible = false, labelsize = LEGEND)
     panel_letter!(fig[1, 3], "c")
     save(joinpath(OUT, "figure8.png"), fig; px_per_unit = 2)
